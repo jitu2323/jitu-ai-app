@@ -1,0 +1,184 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --bg: #07070a;
+  --surface: #121016;
+  --surface-2: #1a171d;
+  --border: #2e2822;
+  --text: #f4efe8;
+  --muted: #a89f92;
+  --accent: #f59e0b;
+  --accent-2: #fbbf24;
+  --accent-3: #fb923c;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  position: relative;
+  color: var(--text);
+  font-family: "Noto Sans Bengali", "Nirmala UI", system-ui, -apple-system,
+    "Segoe UI", Arial, sans-serif;
+  line-height: 1.6;
+}
+
+/* Slowly drifting aurora light behind everything */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40rem 28rem at 20% 20%, rgba(245, 158, 11, 0.2), transparent 60%),
+    radial-gradient(36rem 26rem at 80% 30%, rgba(251, 146, 60, 0.14), transparent 60%),
+    radial-gradient(44rem 30rem at 50% 90%, rgba(251, 191, 36, 0.1), transparent 60%);
+  animation: aurora 26s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes aurora {
+  from { transform: translate3d(-3%, -2%, 0) scale(1); }
+  to   { transform: translate3d(3%, 3%, 0) scale(1.1); }
+}
+
+::selection {
+  background: rgba(245, 158, 11, 0.35);
+}
+
+/* Big titles shimmer softly */
+h1 {
+  background: linear-gradient(90deg, #fde68a, #f59e0b, #fb923c, #f59e0b, #fde68a);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 8s linear infinite;
+}
+
+@keyframes shimmer {
+  to { background-position: 200% center; }
+}
+
+/* Top menu */
+nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba(7, 7, 10, 0.7);
+  backdrop-filter: blur(12px);
+  border-bottom-color: var(--border) !important;
+}
+
+nav a {
+  color: var(--muted) !important;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  text-decoration: none !important;
+  transition: all 0.15s ease;
+}
+
+nav a:hover {
+  color: var(--accent-2) !important;
+  background: var(--surface-2);
+}
+
+/* Text boxes */
+input,
+textarea,
+select {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 14px !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+}
+
+select option {
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* Main buttons */
+.bg-blue-600 {
+  background: linear-gradient(90deg, var(--accent), var(--accent-3)) !important;
+  color: #1a1000 !important;
+  font-weight: 600;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.3);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+button.bg-blue-600:hover:not(:disabled),
+a.bg-blue-600:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px rgba(245, 158, 11, 0.45);
+}
+
+/* Template pill buttons */
+button.text-blue-600 {
+  color: var(--accent-2) !important;
+  background: var(--surface);
+  border: 1px solid var(--border) !important;
+  transition: all 0.15s ease;
+}
+
+button.text-blue-600:hover {
+  border-color: var(--accent) !important;
+  background: var(--surface-2);
+}
+
+/* Copy button */
+button.border-gray-400 {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border) !important;
+}
+
+button.border-gray-400:hover {
+  border-color: var(--accent) !important;
+}
+
+/* Reply boxes (AI answers and results) */
+.bg-gray-200 {
+  background: var(--surface-2) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border);
+}
+
+/* Small texts */
+.text-gray-500,
+.text-gray-400 {
+  color: var(--muted) !important;
+}
+
+.text-red-600 {
+  color: #fb7185 !important;
+}
+
+.text-green-600 {
+  color: #4ade80 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  h1 {
+    animation: none;
+  }
+}

@@ -1,0 +1,362 @@
+"use client";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+import { useEffect, useRef, useState } from "react";
+
+type Message = { role: "user" | "model"; text: string };
+
+function toHistory(list: Message[]): Message[] {
+  let recent = list
+    .slice(-18)
+    .map((m) => ({ role: m.role, text: m.text.slice(0, 3900) }));
+  while (recent.length > 0 && recent[0].role !== "user") {
+    recent = recent.slice(1);
+  }
+  return recent;
+}
+
+function cleanForSpeech(text: string): string {
+  const t = text.replace(/[*_#`>~]/g, " ").replace(/\s+/g, " ").trim();
+  if (t.length <= 1200) return t;
+  const cut = t.slice(0, 1200);
+  const end = Math.max(
+    cut.lastIndexOf("."),
+    cut.lastIndexOf("?"),
+    cut.lastIndexOf("!"),
+    cut.lastIndexOf("\u0964")
+  );
+  return end > 400 ? cut.slice(0, end + 1) : cut;
+}
+
+export default function Chat() {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [lang, setLang] = useState("bn-BD");
+  const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [readAloud, setReadAloud] = useState(true);
+  const [autoSend, setAutoSend] = useState(true);
+  const [useGemini, setUseGemini] = useState(true);
+
+  const recRef = useRef<any>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const transcriptRef = useRef("");
+  const messagesRef = useRef<Message[]>([]);
+  const loadingRef = useRef(false);
+  const settingsRef = useRef({
+    lang: "bn-BD",
+    readAloud: true,
+    autoSend: true,
+    useGemini: true,
+  });
+
+  useEffect(() => {
+    settingsRef.current = { lang, readAloud, autoSend, useGemini };
+  }, [lang, readAloud, autoSend, useGemini]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.speechSynthesis) return;
+    const synth = window.speechSynthesis;
+    synth.getVoices();
+    const reload = () => {
+      synth.getVoices();
+    };
+    synth.addEventListener("voiceschanged", reload);
+    return () => {
+      synth.removeEventListener("voiceschanged", reload);
+      synth.cancel();
+      audioRef.current?.pause();
+      recRef.current?.abort?.();
+    };
+  }, []);
+
+  function stopAllAudio() {
+    audioRef.current?.pause();
+    audioRef.current = null;
+    window.speechSynthesis?.cancel();
+    setSpeaking(false);
+  }
+
+  function browserSpeak(clean: string) {
+    if (typeof window === "undefined" || !window.speechSynthesis) return;
+    const synth = window.speechSynthesis;
+    const prefix = settingsRef.current.lang.slice(0, 2).toLowerCase();
+    const voice = synth
+      .getVoices()
+      .find((v) => v.lang.toLowerCase().startsWith(prefix));
+    if (!voice) {
+      setNotice(
+        (prev) =>
+          (prev ? prev + " " : "") +
+          "This device has no voice for this language, so the reply is not read aloud."
+      );
+      return;
+    }
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(clean);
+    u.voice = voice;
+    u.lang = voice.lang;
+    u.onstart = () => setSpeaking(true);
+    u.onend = () => setSpeaking(false);
+    u.onerror = () => setSpeaking(false);
+    synth.speak(u);
+  }
+
+  async function speak(text: string) {
+    const clean = cleanForSpeech(text);
+    if (!clean) return;
+    setNotice("");
+    stopAllAudio();
+
+    if (settingsRef.current.useGemini) {
+      try {
+        setSpeaking(true);
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: clean }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "Voice error");
+        const audio = new Audio("data:audio/wav;base64," + data.audio);
+        audioRef.current = audio;
+        audio.onended = () => setSpeaking(false);
+        audio.onerror = () => setSpeaking(false);
+        await audio.play();
+        return;
+      } catch (e: any) {
+        setSpeaking(false);
+        setNotice(
+          "Gemini voice did not work: " +
+            String(e?.message ?? e).slice(0, 300) +
+            " Trying the browser voice."
+        );
+      }
+    }
+    browserSpeak(clean);
+  }
+
+  async function sendText(raw: string) {
+    const text = raw.trim();
+    if (!text || loadingRef.current) return;
+
+    const next: Message[] = [...messagesRef.current, { role: "user", text }];
+    messagesRef.current = next;
+    setMessages(next);
+    setInput("");
+    setError("");
+    loadingRef.current = true;
+    setLoading(true);
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: toHistory(next) }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Something went wrong.");
+      } else {
+        const reply = String(data.reply);
+        const after: Message[] = [...next, { role: "model", text: reply }];
+        messagesRef.current = after;
+        setMessages(after);
+        if (settingsRef.current.readAloud) speak(reply);
+      }
+    } catch {
+      setError("Could not reach the server.");
+    } finally {
+      loadingRef.current = false;
+      setLoading(false);
+    }
+  }
+
+  function startListening() {
+    const SR =
+      (window as any).SpeechRecognition ||
+      (window as any).webkitSpeechRecognition;
+    if (!SR) {
+      setError(
+        "Voice input does not work in this browser. Please use Chrome or Edge."
+      );
+      return;
+    }
+    stopAllAudio();
+    setError("");
+    setNotice("");
+    transcriptRef.current = "";
+
+    const rec = new SR();
+    rec.lang = settingsRef.current.lang;
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = (e: any) => {
+      let t = "";
+      for (let i = 0; i < e.results.length; i++) {
+        t += e.results[i][0].transcript;
+      }
+      transcriptRef.current = t;
+      setInput(t);
+    };
+    rec.onerror = (e: any) => {
+      const msg =
+        e.error === "not-allowed"
+          ? "The microphone is blocked. Allow the microphone for this site in the browser."
+          : e.error === "no-speech"
+          ? "I did not hear anything. Please try again."
+          : "Voice error: " + e.error;
+      setError(msg);
+      setListening(false);
+    };
+    rec.onend = () => {
+      setListening(false);
+      const t = transcriptRef.current.trim();
+      if (t && settingsRef.current.autoSend) sendText(t);
+    };
+    recRef.current = rec;
+    setListening(true);
+    try {
+      rec.start();
+    } catch {
+      setListening(false);
+    }
+  }
+
+  function stopListening() {
+    recRef.current?.stop?.();
+  }
+
+  const checkStyle = { accentColor: "#f59e0b" };
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-4 p-4">
+      <header className="text-center">
+        <h1 className="text-3xl font-bold">JITU AI</h1>
+        <p className="text-sm text-gray-500">
+          Your AI assistant for small business
+        </p>
+      </header>
+
+      <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
+        <label className="flex items-center gap-2">
+          <span>Voice language</span>
+          <select
+            className="rounded-xl border border-gray-300 bg-white px-3 py-1 text-black"
+            value={lang}
+            onChange={(e) => setLang(e.target.value)}
+          >
+            <option value="bn-BD">Bangla</option>
+            <option value="en-US">English</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="h-4 w-4"
+            style={checkStyle}
+            checked={readAloud}
+            onChange={(e) => setReadAloud(e.target.checked)}
+          />
+          <span>Read replies aloud</span>
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="h-4 w-4"
+            style={checkStyle}
+            checked={useGemini}
+            onChange={(e) => setUseGemini(e.target.checked)}
+          />
+          <span>Use Gemini voice (better Bangla)</span>
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="h-4 w-4"
+            style={checkStyle}
+            checked={autoSend}
+            onChange={(e) => setAutoSend(e.target.checked)}
+          />
+          <span>Send when I stop speaking</span>
+        </label>
+        {speaking && (
+          <button
+            className="rounded-xl border border-gray-400 px-3 py-1"
+            onClick={stopAllAudio}
+          >
+            Stop reading
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col gap-3">
+        {messages.length === 0 && (
+          <p className="text-center text-gray-400">
+            Type or press Mic and speak, in Bangla or English.
+          </p>
+        )}
+        {messages.map((m, i) => (
+          <div
+            key={i}
+            className={
+              m.role === "user"
+                ? "max-w-[85%] self-end whitespace-pre-wrap rounded-2xl bg-blue-600 px-4 py-2 text-white"
+                : "max-w-[85%] self-start whitespace-pre-wrap rounded-2xl bg-gray-200 px-4 py-2 text-black"
+            }
+          >
+            {m.text}
+          </div>
+        ))}
+        {loading && <p className="text-gray-400">Thinking...</p>}
+        {listening && (
+          <p className="text-center text-sm text-gray-400">
+            Listening... speak now
+          </p>
+        )}
+        {notice && <p className="text-sm text-gray-400">{notice}</p>}
+        {error && <p className="text-red-600">{error}</p>}
+      </div>
+
+      <div className="flex gap-2">
+        <button
+          className={
+            listening
+              ? "bg-blue-600 px-4 py-2"
+              : "rounded-xl border border-gray-400 px-4 py-2"
+          }
+          onClick={listening ? stopListening : startListening}
+        >
+          {listening ? "Stop" : "Mic"}
+        </button>
+        <input
+          className="flex-1 rounded-xl border border-gray-300 bg-white px-4 py-2 text-black"
+          placeholder="Type your message..."
+          maxLength={1000}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") sendText(input);
+          }}
+        />
+        <button
+          className="rounded-xl bg-blue-600 px-5 py-2 text-white disabled:opacity-50"
+          onClick={() => sendText(input)}
+          disabled={loading}
+        >
+          Send
+        </button>
+      </div>
+
+      <p className="text-center text-xs text-gray-400">
+        Voice is sent to speech services to turn it into text and back into
+        sound. Do not say or type private customer information. AI replies are
+        drafts, so please check them.
+      </p>
+    </main>
+  );
+}
