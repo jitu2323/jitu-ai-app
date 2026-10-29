@@ -6,6 +6,7 @@ const links = [
   { href: "/post", label: "Post Generator" },
   { href: "/reply", label: "Reply Drafter" },
   { href: "/write", label: "Fix & Translate" },
+  { href: "/camera", label: "Camera" },
   { href: "/shop", label: "My Shop" },
 ];
 
