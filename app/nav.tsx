@@ -7,6 +7,8 @@ const links = [
   { href: "/reply", label: "Reply Drafter" },
   { href: "/write", label: "Fix & Translate" },
   { href: "/camera", label: "Camera" },
+  { href: "/ledger", label: "Ledger" },
+  { href: "/orders", label: "Orders" },
   { href: "/shop", label: "My Shop" },
 ];
 

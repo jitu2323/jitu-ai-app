@@ -1,13 +1,17 @@
 import Link from "next/link";
 
 const TOOLS = [
-  { href: "/chat", title: "AI Chat", text: "Ask anything in Bangla or English." },
+  { href: "/chat", title: "AI Chat", text: "Ask anything. Talk with your voice." },
   { href: "/post", title: "Post Generator", text: "Facebook post drafts in seconds." },
   { href: "/reply", title: "Reply Drafter", text: "Polite replies for your customers." },
+  { href: "/write", title: "Fix & Translate", text: "Fix mistakes, Banglish to Bangla." },
+  { href: "/camera", title: "Camera", text: "Show a photo, get a description." },
+  { href: "/ledger", title: "Ledger", text: "Credit, payments and expenses." },
+  { href: "/orders", title: "Orders", text: "All your customer orders in one list." },
   { href: "/shop", title: "My Shop", text: "Save your shop details once." },
 ];
 
-const SOON = ["Voice", "Camera", "Fix my writing", "Shop ledger"];
+const SOON = ["Facebook page", "Customer chat box", "Image maker"];
 
 const STARS = Array.from({ length: 28 }, (_, i) => ({
   left: (i * 37) % 100,
