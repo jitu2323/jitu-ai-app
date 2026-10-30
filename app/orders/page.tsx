@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useSynced } from "../../lib/useSynced";
 
 type Status = "New" | "Confirmed" | "Shipped" | "Delivered" | "Cancelled";
 type Order = {
@@ -12,37 +13,18 @@ type Order = {
   address: string;
   status: Status;
   date: string;
+  pending?: boolean;
 };
 
-const KEY = "jitu-orders";
 const STATUSES: Status[] = ["New", "Confirmed", "Shipped", "Delivered", "Cancelled"];
-
-function load(): Order[] {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return [];
-    const data = JSON.parse(raw);
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
-}
-
-function save(list: Order[]): boolean {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(list));
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 function tk(n: number): string {
   return Math.round(n).toLocaleString("en-US") + " Tk";
 }
 
 export default function Orders() {
-  const [orders, setOrders] = useState<Order[]>([]);
+  const { items: orders, status: syncStatus, add, update, remove } =
+    useSynced<Order>("orders", "jitu-orders");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [items, setItems] = useState("");
@@ -52,11 +34,7 @@ export default function Orders() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
 
-  useEffect(() => {
-    setOrders(load());
-  }, []);
-
-  function add() {
+  function addOrder() {
     if (!name.trim() || !items.trim()) {
       setError("Please enter the customer name and the items.");
       return;
@@ -71,12 +49,7 @@ export default function Orders() {
       status: "New",
       date: new Date().toISOString().slice(0, 10),
     };
-    const next = [order, ...orders];
-    if (!save(next)) {
-      setError("Could not save in this browser.");
-      return;
-    }
-    setOrders(next);
+    add(order);
     setName("");
     setPhone("");
     setItems("");
@@ -85,17 +58,9 @@ export default function Orders() {
     setError("");
   }
 
-  function setStatus(id: string, status: Status) {
-    const next = orders.map((o) => (o.id === id ? { ...o, status } : o));
-    save(next);
-    setOrders(next);
-  }
-
-  function remove(id: string) {
+  function removeOrder(id: string) {
     if (!window.confirm("Delete this order?")) return;
-    const next = orders.filter((o) => o.id !== id);
-    save(next);
-    setOrders(next);
+    remove(id);
   }
 
   async function copy(o: Order) {
@@ -127,6 +92,7 @@ export default function Orders() {
         <p className="text-sm text-gray-500">
           Keep your customer orders in one list.
         </p>
+        <p className="text-xs text-gray-400">{syncStatus}</p>
       </header>
 
       <div className="flex flex-col gap-3 rounded-2xl border border-gray-300 p-4">
@@ -167,7 +133,7 @@ export default function Orders() {
           value={address}
           onChange={(e) => setAddress(e.target.value)}
         />
-        <button className="bg-blue-600 px-5 py-2" onClick={add}>
+        <button className="bg-blue-600 px-5 py-2" onClick={addOrder}>
           Add order
         </button>
         {error && <p className="text-red-600">{error}</p>}
@@ -210,7 +176,7 @@ export default function Orders() {
               <select
                 className="rounded-xl border border-gray-300 bg-white px-3 py-1 text-black"
                 value={o.status}
-                onChange={(e) => setStatus(o.id, e.target.value as Status)}
+                onChange={(e) => update(o.id, { status: e.target.value as Status })}
               >
                 {STATUSES.map((s) => (
                   <option key={s}>{s}</option>
@@ -224,7 +190,7 @@ export default function Orders() {
               </button>
               <button
                 className="rounded-xl border border-gray-400 px-3 py-1"
-                onClick={() => remove(o.id)}
+                onClick={() => removeOrder(o.id)}
               >
                 Delete
               </button>
@@ -234,8 +200,8 @@ export default function Orders() {
       </div>
 
       <p className="text-center text-xs text-gray-400">
-        Orders are saved only in this browser on this device. They are not sent
-        to the AI.
+        Orders are saved on this device and in your cloud storage. They are not
+        sent to the AI.
       </p>
     </main>
   );

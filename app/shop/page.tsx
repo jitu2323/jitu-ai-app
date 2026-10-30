@@ -1,29 +1,47 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { emptyShop, loadShop, saveShop, type ShopInfo } from "../shop-info";
+import {
+  emptyShop,
+  loadShop,
+  pullShop,
+  pushShop,
+  saveShop,
+  type ShopInfo,
+} from "../shop-info";
 
 export default function MyShop() {
   const [shop, setShop] = useState<ShopInfo>(emptyShop);
-  const [saved, setSaved] = useState(false);
+  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [sync, setSync] = useState("Loading...");
 
   useEffect(() => {
     setShop(loadShop());
+    pullShop().then((s) => {
+      if (s) {
+        setShop(s);
+        setSync("Synced");
+      } else {
+        setSync("Offline: saved on this device only");
+      }
+    });
   }, []);
 
   function update(field: keyof ShopInfo, value: string) {
     setShop({ ...shop, [field]: value });
-    setSaved(false);
+    setMessage("");
   }
 
-  function save() {
-    if (saveShop(shop)) {
-      setSaved(true);
-      setError("");
-    } else {
+  async function save() {
+    if (!saveShop(shop)) {
       setError("Could not save in this browser.");
+      return;
     }
+    setError("");
+    const ok = await pushShop(shop);
+    setMessage(ok ? "Saved and synced!" : "Saved on this device only.");
+    setSync(ok ? "Synced" : "Offline: saved on this device only");
   }
 
   const inputClass =
@@ -34,8 +52,9 @@ export default function MyShop() {
       <header className="text-center">
         <h1 className="text-3xl font-bold">My Shop</h1>
         <p className="text-sm text-gray-500">
-          Save your shop details once. They stay in this browser only.
+          Save your shop details once. They sync to all your devices.
         </p>
+        <p className="text-xs text-gray-400">{sync}</p>
       </header>
 
       <label className="flex flex-col gap-1">
@@ -81,14 +100,11 @@ export default function MyShop() {
         />
       </label>
 
-      <button
-        className="rounded-xl bg-blue-600 px-5 py-2 text-white"
-        onClick={save}
-      >
+      <button className="rounded-xl bg-blue-600 px-5 py-2 text-white" onClick={save}>
         Save
       </button>
 
-      {saved && <p className="text-green-600">Saved!</p>}
+      {message && <p className="text-green-600">{message}</p>}
       {error && <p className="text-red-600">{error}</p>}
 
       <p className="text-center text-xs text-gray-400">

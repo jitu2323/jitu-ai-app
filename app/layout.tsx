@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Nav from "./nav";
 import PwaRegister from "./pwa-register";
+import CloudSync from "./cloud-sync";
 
 export const metadata: Metadata = {
   title: "JITU AI",
@@ -27,6 +28,7 @@ export default function RootLayout({
     <html lang="en">
       <body>
         <PwaRegister />
+        <CloudSync />
         <Nav />
         {children}
       </body>

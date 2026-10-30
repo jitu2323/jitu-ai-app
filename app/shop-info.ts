@@ -1,3 +1,5 @@
+import { cloudList, cloudPut } from "../lib/cloud";
+
 export type ShopInfo = {
   name: string;
   sells: string;
@@ -31,4 +33,24 @@ export function saveShop(info: ShopInfo): boolean {
   } catch {
     return false;
   }
+}
+
+export async function pullShop(): Promise<ShopInfo | null> {
+  const items = await cloudList("shop");
+  if (items === null) return null;
+  const main = items.find((i) => i.id === "main");
+  if (!main) {
+    const local = loadShop();
+    if (local.name || local.sells || local.phone || local.delivery) {
+      await cloudPut("shop", "main", local);
+    }
+    return local;
+  }
+  const info: ShopInfo = { ...emptyShop, ...(main.data as Partial<ShopInfo>) };
+  saveShop(info);
+  return info;
+}
+
+export async function pushShop(info: ShopInfo): Promise<boolean> {
+  return cloudPut("shop", "main", info);
 }

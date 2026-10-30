@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useSynced } from "../../lib/useSynced";
 
 type Kind = "credit" | "payment" | "expense";
 type Entry = {
@@ -10,9 +11,8 @@ type Entry = {
   amount: number;
   note: string;
   date: string;
+  pending?: boolean;
 };
-
-const KEY = "jitu-ledger";
 
 const KIND_LABEL: Record<Kind, string> = {
   credit: "Sold on credit (baki)",
@@ -20,32 +20,15 @@ const KIND_LABEL: Record<Kind, string> = {
   expense: "Expense (khoroch)",
 };
 
-function load(): Entry[] {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return [];
-    const data = JSON.parse(raw);
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
-}
-
-function save(list: Entry[]): boolean {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(list));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function tk(n: number): string {
   return Math.round(n).toLocaleString("en-US") + " Tk";
 }
 
 export default function Ledger() {
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const { items: entries, status, add, remove } = useSynced<Entry>(
+    "ledger",
+    "jitu-ledger"
+  );
   const [kind, setKind] = useState<Kind>("credit");
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
@@ -53,11 +36,7 @@ export default function Ledger() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
 
-  useEffect(() => {
-    setEntries(load());
-  }, []);
-
-  function add() {
+  function addEntry() {
     const value = Number(amount);
     if (!value || value <= 0) {
       setError("Please enter an amount.");
@@ -75,22 +54,15 @@ export default function Ledger() {
       note: note.trim(),
       date: new Date().toISOString().slice(0, 10),
     };
-    const next = [entry, ...entries];
-    if (!save(next)) {
-      setError("Could not save in this browser.");
-      return;
-    }
-    setEntries(next);
+    add(entry);
     setAmount("");
     setNote("");
     setError("");
   }
 
-  function remove(id: string) {
+  function removeEntry(id: string) {
     if (!window.confirm("Delete this entry?")) return;
-    const next = entries.filter((e) => e.id !== id);
-    save(next);
-    setEntries(next);
+    remove(id);
   }
 
   async function copy(text: string, id: string) {
@@ -134,6 +106,7 @@ export default function Ledger() {
         <p className="text-sm text-gray-500">
           Keep track of credit, payments and expenses.
         </p>
+        <p className="text-xs text-gray-400">{status}</p>
       </header>
 
       <div className="grid grid-cols-2 gap-3">
@@ -215,7 +188,7 @@ export default function Ledger() {
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
-        <button className="bg-blue-600 px-5 py-2" onClick={add}>
+        <button className="bg-blue-600 px-5 py-2" onClick={addEntry}>
           Add
         </button>
         {error && <p className="text-red-600">{error}</p>}
@@ -240,7 +213,7 @@ export default function Ledger() {
             </span>
             <button
               className="rounded-xl border border-gray-400 px-3 py-1 text-sm"
-              onClick={() => remove(e.id)}
+              onClick={() => removeEntry(e.id)}
             >
               Delete
             </button>
@@ -249,8 +222,8 @@ export default function Ledger() {
       </div>
 
       <p className="text-center text-xs text-gray-400">
-        These notes are saved only in this browser on this device. They are not
-        sent to the AI.
+        These notes are saved on this device and in your cloud storage. They are
+        not sent to the AI.
       </p>
     </main>
   );
