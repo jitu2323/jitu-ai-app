@@ -1,7 +1,7 @@
 import { rateLimit } from "../../../lib/limit";
 import { supabaseConfigured, supabaseFetch } from "../../../lib/supabase";
 
-const KINDS = ["ledger", "orders", "shop"];
+const KINDS = ["ledger", "orders", "shop", "products"];
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_JSON = 20000;
 const WINDOW = 10 * 60 * 1000;
