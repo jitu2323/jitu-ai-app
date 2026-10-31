@@ -145,3 +145,19 @@ button.border-gray-400 { color: white; background: #111a30; border-color: rgba(1
 .bottom-panel { padding:1.35rem; border:1px solid rgba(148,163,184,.14); border-radius:20px; background:linear-gradient(145deg,rgba(19,27,51,.86),rgba(11,17,35,.92)); }
 .mini-core { display:grid; width:42px; height:42px; place-items:center; border-radius:13px; color:#ddd6fe; font-size:1.35rem; background:linear-gradient(145deg,#7c3aed,#0891b2); box-shadow:0 8px 22px rgba(124,58,237,.25); }
 @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; transition-duration:.01ms !important; } }
+
+
+/* JITU AI identity */
+nav a.nav-brand {
+  display: inline-flex; align-items: center; gap: .62rem; margin-right: .5rem;
+  color: #f8fafc !important; font-size: .86rem; font-weight: 900;
+  letter-spacing: .12em; padding-left: .35rem !important;
+}
+.nav-brand-mark {
+  display: grid; width: 31px; height: 31px; place-items: center;
+  border-radius: 10px; color: #fff; font-size: 1.05rem; font-weight: 950;
+  background: linear-gradient(145deg,#a78bfa 0%,#6d28d9 48%,#0891b2 100%);
+  border: 1px solid rgba(196,181,253,.72);
+  box-shadow: 0 0 18px rgba(139,92,246,.42), inset 0 1px 4px rgba(255,255,255,.42);
+  text-shadow: 0 1px 8px rgba(255,255,255,.5);
+}
