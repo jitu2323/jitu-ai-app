@@ -12,7 +12,26 @@ const PUBLIC_PATHS = [
 ];
 
 export function proxy(request: NextRequest) {
-  if (!gateEnabled()) return NextResponse.next();
+  // Never expose a production deployment without its access secret.
+  // In development, allow local work without requiring a password.
+  if (!gateEnabled()) {
+    if (process.env.NODE_ENV !== "production") return NextResponse.next();
+
+    if (request.nextUrl.pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "JITU AI is not configured for secure access. Set SITE_PASSWORD." },
+        { status: 503 }
+      );
+    }
+
+    return new NextResponse(
+      "JITU AI is temporarily unavailable because secure access has not been configured. Please contact the site owner.",
+      {
+        status: 503,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      }
+    );
+  }
 
   const { pathname } = request.nextUrl;
   if (PUBLIC_PATHS.includes(pathname)) {
