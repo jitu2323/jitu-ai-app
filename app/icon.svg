@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">JITU AI</title>
+  <defs>
+    <linearGradient id="bg" x1="70" y1="40" x2="440" y2="470" gradientUnits="userSpaceOnUse"><stop stop-color="#171638"/><stop offset=".55" stop-color="#101b3c"/><stop offset="1" stop-color="#071b2a"/></linearGradient>
+    <linearGradient id="metal" x1="120" y1="90" x2="390" y2="420" gradientUnits="userSpaceOnUse"><stop stop-color="#f0eaff"/><stop offset=".28" stop-color="#a78bfa"/><stop offset=".62" stop-color="#67e8f9"/><stop offset="1" stop-color="#4f46e5"/></linearGradient>
+    <linearGradient id="face" x1="155" y1="120" x2="360" y2="380" gradientUnits="userSpaceOnUse"><stop stop-color="#c4b5fd"/><stop offset=".52" stop-color="#7c3aed"/><stop offset="1" stop-color="#0891b2"/></linearGradient>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="15" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="132" fill="url(#bg)"/>
+  <rect x="17" y="17" width="478" height="478" rx="131" fill="none" stroke="#a5f3fc" stroke-opacity=".24" stroke-width="2"/>
+  <circle cx="256" cy="256" r="174" fill="none" stroke="#67e8f9" stroke-opacity=".34" stroke-width="3" stroke-dasharray="5 13"/>
+  <ellipse cx="256" cy="256" rx="208" ry="88" transform="rotate(-38 256 256)" fill="none" stroke="#a78bfa" stroke-opacity=".7" stroke-width="5"/>
+  <ellipse cx="256" cy="256" rx="208" ry="88" transform="rotate(42 256 256)" fill="none" stroke="#67e8f9" stroke-opacity=".55" stroke-width="4"/>
+  <path d="M256 76 411 166v180l-155 90-155-90V166z" fill="#111a38" fill-opacity=".7" stroke="url(#metal)" stroke-width="5" filter="url(#glow)"/>
+  <path d="M178 166h174v42H225v42h105v42H225v54h127v42H178z" fill="url(#face)" stroke="#e0f2fe" stroke-opacity=".7" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M153 135 256 76l103 59" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="399" cy="129" r="9" fill="#a5f3fc" filter="url(#glow)"/>
+  <circle cx="112" cy="367" r="7" fill="#c4b5fd" filter="url(#glow)"/>
+  <path d="M192 412h128" stroke="#67e8f9" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
+</svg>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 const links = [
-  { href: "/", label: "✦ JITU AI" },
+  { href: "/", label: "JITU AI" },
   { href: "/chat", label: "AI Chat" },
   { href: "/post", label: "Post Studio" },
   { href: "/reply", label: "Reply AI" },
@@ -19,6 +19,7 @@ export default function Nav() {
     <nav aria-label="Main navigation">
       {links.map((l, index) => (
         <Link key={l.href} href={l.href} className={index === 0 ? "nav-brand" : ""}>
+          {index === 0 && <span className="nav-brand-mark" aria-hidden="true">J</span>}
           {l.label}
         </Link>
       ))}

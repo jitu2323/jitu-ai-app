@@ -5,9 +5,17 @@ import PwaRegister from "./pwa-register";
 import CloudSync from "./cloud-sync";
 
 export const metadata: Metadata = {
-  title: "JITU AI",
-  description: "Your AI assistant for small business",
+  title: {
+    default: "JITU AI — Human × Intelligence",
+    template: "%s | JITU AI",
+  },
+  description: "Your intelligent workspace to think, create and run your business.",
   applicationName: "JITU AI",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: ["/icon.svg"],
+    apple: [{ url: "/icon.svg", type: "image/svg+xml" }],
+  },
   appleWebApp: {
     capable: true,
     title: "JITU AI",
@@ -16,7 +24,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f59e0b",
+  themeColor: "#090d20",
 };
 
 export default function RootLayout({
