@@ -8,6 +8,7 @@ const links = [
   { href: "/write", label: "Fix & Translate" },
   { href: "/camera", label: "Camera" },
   { href: "/scanner", label: "Scanner" },
+  { href: "/phone", label: "Phone Check" },
   { href: "/ledger", label: "Ledger" },
   { href: "/orders", label: "Orders" },
   { href: "/shop", label: "My Shop" },
