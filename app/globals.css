@@ -161,3 +161,98 @@ nav a.nav-brand {
   box-shadow: 0 0 18px rgba(139,92,246,.42), inset 0 1px 4px rgba(255,255,255,.42);
   text-shadow: 0 1px 8px rgba(255,255,255,.5);
 }
+
+
+/* Professional product interface refresh */
+:root {
+  color-scheme: dark;
+  --bg: #0b1020;
+  --surface: #121a2b;
+  --surface-2: #182338;
+  --border: rgba(174,190,215,.14);
+  --text: #edf3fc;
+  --muted: #93a2b8;
+  --accent: #6d9eff;
+  --accent-2: #55c4d8;
+  --accent-3: #9a8cff;
+}
+html, body { background: #0b1020; }
+body {
+  color: #edf3fc;
+  background: radial-gradient(ellipse at 8% 0%, rgba(64,101,166,.13), transparent 36%), #0b1020;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+}
+body::before { display: none; }
+nav {
+  padding: .72rem max(1rem, calc((100vw - 1440px)/2)) !important;
+  background: rgba(11,16,32,.94);
+  border-bottom: 1px solid rgba(174,190,215,.12) !important;
+  backdrop-filter: blur(16px);
+}
+nav a { color: #9eacc0 !important; border-radius: 9px; font-size: .8rem; }
+nav a:hover { color: #fff !important; background: #17243a; border-color: transparent; }
+nav a.nav-brand { margin-right: auto; color: #f8fafc !important; letter-spacing: .08em; }
+.nav-brand-mark {
+  width: 30px; height: 30px; border-radius: 9px; font-size: 1rem;
+  background: linear-gradient(145deg,#dce8ff,#7299d8 52%,#315b9c);
+  color: #091426; border: 1px solid rgba(220,232,255,.65);
+  box-shadow: 0 3px 12px rgba(70,115,190,.22); text-shadow: none;
+}
+input, textarea, select { background: #111b2d !important; border-color: #2a3a53 !important; border-radius: 10px !important; }
+button.bg-blue-600, a.bg-blue-600 { background: #477bd0 !important; border-radius: 10px; box-shadow: none; }
+button.bg-blue-600:hover:not(:disabled), a.bg-blue-600:hover { background: #568be2 !important; transform: translateY(-1px); box-shadow: none; }
+.portfolio-home { color: #edf3fc; }
+.portfolio-hero {
+  display: grid; grid-template-columns: minmax(0,1.25fr) minmax(280px,.75fr); gap: 3rem;
+  align-items: center; padding: clamp(2rem,5vw,5rem); min-height: 430px;
+  border: 1px solid #26364f; border-radius: 22px;
+  background: linear-gradient(115deg,#121e33 0%,#101a2c 58%,#14243a 100%);
+}
+.portfolio-hero-copy { max-width: 690px; }
+.eyebrow { display: inline-flex; align-items: center; gap: .6rem; color: #a9c1e7; font-size: .68rem; font-weight: 750; letter-spacing: .16em; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #62c5a5; }
+.portfolio-overline { color: #8ea9d0; font-size: .68rem; font-weight: 800; letter-spacing: .18em; }
+.portfolio-hero h1 { margin-top: 1.1rem; font-size: clamp(2.8rem,6vw,5.2rem); line-height: 1.03; letter-spacing: -.055em; font-weight: 750; color: #f4f7fc; }
+.portfolio-hero h1 span { color: #8eb4f2; }
+.portfolio-intro { max-width: 620px; margin-top: 1.35rem; color: #aab8cc; font-size: 1rem; line-height: 1.85; }
+.portfolio-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.8rem; }
+.portfolio-primary, .portfolio-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 1rem; min-height: 45px; padding: .75rem 1.05rem; border-radius: 10px; text-decoration: none; font-size: .82rem; font-weight: 700; }
+.portfolio-primary { background: #477bd0; color: white; }
+.portfolio-primary:hover { background: #5a8be0; }
+.portfolio-secondary { border: 1px solid #354760; color: #d4deec; background: rgba(255,255,255,.025); }
+.portfolio-secondary:hover { background: rgba(255,255,255,.06); }
+.portfolio-proof { display: flex; flex-wrap: wrap; gap: 2rem; margin-top: 2.2rem; padding-top: 1.2rem; border-top: 1px solid #2a3a51; }
+.portfolio-proof span { color: #f0f5fc; font-size: 1.2rem; font-weight: 750; }
+.portfolio-proof small { display: block; margin-top: .2rem; color: #8193ad; font-size: .57rem; letter-spacing: .1em; font-weight: 700; }
+.portfolio-brand-card { min-height: 300px; display: flex; flex-direction: column; justify-content: space-between; padding: 1.4rem; border: 1px solid #344761; border-radius: 17px; background: linear-gradient(145deg,#192943,#101a2b); }
+.brand-card-top, .brand-card-bottom { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
+.brand-card-top { color: #c7d7ed; font-size: .67rem; font-weight: 800; letter-spacing: .13em; }
+.brand-card-top span:last-child, .brand-card-bottom span { color: #8195b1; font-size: .55rem; letter-spacing: .12em; }
+.brand-monogram { align-self: center; color: #e9f1ff; font-size: clamp(9rem,17vw,13rem); line-height: .9; font-weight: 300; letter-spacing: -.1em; text-shadow: 0 10px 45px rgba(105,153,224,.2); }
+.brand-monogram span { color: #78a8ed; }
+.brand-card-bottom { align-items: flex-end; }
+.brand-card-bottom strong { color: #e4edf9; font-size: .8rem; }
+.portfolio-section { margin-top: 3.4rem; }
+.section-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1.3rem; }
+.section-heading h2, .portfolio-note h2 { margin-top: .55rem; color: #f0f4fb; font-size: clamp(1.35rem,3vw,1.85rem); font-weight: 700; letter-spacing: -.035em; }
+.section-heading p:not(.portfolio-overline) { margin-top: .35rem; color: #8fa0b8; font-size: .83rem; }
+.module-count { padding: .45rem .7rem; border: 1px solid #30415b; border-radius: 8px; color: #a9bad2; font-size: .63rem; font-weight: 750; letter-spacing: .1em; }
+.portfolio-tool-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .9rem; }
+.portfolio-tool-card { min-height: 220px; display: flex; flex-direction: column; padding: 1.15rem; border: 1px solid #26364d; border-radius: 14px; background: #111b2c; text-decoration: none; transition: border-color .18s ease, background .18s ease, transform .18s ease; }
+.portfolio-tool-card:hover { transform: translateY(-3px); border-color: #4a6b9b; background: #152238; }
+.tool-card-heading { display: flex; justify-content: space-between; align-items: center; }
+.portfolio-tool-icon { width: 39px; height: 39px; display: grid; place-items: center; border-radius: 10px; font-size: 1.2rem; font-weight: 700; }
+.tone-blue { color:#a8c8ff; background:#203a60; }.tone-violet { color:#c3b6ff; background:#302a57; }.tone-teal { color:#9de3d8; background:#1d4548; }.tone-indigo { color:#b7c4ff; background:#29365e; }.tone-cyan { color:#9cdeef; background:#1d414f; }.tone-green { color:#a8dfbd; background:#214438; }.tone-orange { color:#edc59f; background:#4a3628; }.tone-slate { color:#c4d0df; background:#2b394b; }
+.tool-number { color: #62738c; font-size: .68rem; font-weight: 700; }
+.tool-category { margin-top: 1.2rem; color: #8097b8; font-size: .58rem; font-weight: 800; letter-spacing: .13em; }
+.portfolio-tool-card h3 { margin-top: .35rem; color: #e9eff8; font-size: 1.02rem; font-weight: 700; }
+.tool-description { margin-top: .4rem; color: #91a1b8; font-size: .76rem; line-height: 1.65; }
+.tool-link { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: .85rem; color: #a9c4e9; font-size: .7rem; font-weight: 700; }
+.portfolio-note { display: flex; justify-content: space-between; align-items: center; gap: 2rem; margin-top: 1.2rem; padding: 1.5rem; border: 1px solid #26364d; border-radius: 14px; background: #101a2b; }
+.portfolio-note p:last-child { max-width: 560px; color: #93a3b9; font-size: .82rem; line-height: 1.8; }
+.portfolio-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-top: 2rem; padding-top: 1.2rem; border-top: 1px solid #26364d; color: #71839d; font-size: .68rem; }
+.portfolio-footer span:last-child { display: flex; gap: 1.2rem; }
+.portfolio-footer a { color: #9badc5; text-decoration: none; }
+.portfolio-footer a:hover { color: #dceaff; }
+@media(max-width:900px) { .portfolio-tool-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .portfolio-hero { grid-template-columns: 1fr; } .portfolio-brand-card { min-height: 220px; } .brand-monogram { font-size: 8rem; } }
+@media(max-width:560px) { .portfolio-tool-grid { grid-template-columns: 1fr; } .portfolio-proof { gap: 1rem; justify-content: space-between; } .portfolio-proof span { font-size: 1rem; } .portfolio-note { flex-direction: column; align-items: flex-start; } .portfolio-footer { flex-direction: column; } }
