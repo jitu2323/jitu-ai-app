@@ -49,7 +49,11 @@ export default function ModeratorInbox() {
   useEffect(() => { load(); }, []);
 
   function updateDraft(id: number, patch: Partial<DraftState>) {
-    setDrafts(current => ({ ...current, [id]: { text: current[id]?.text || "", busy: false, ...current[id], ...patch } }));
+    setDrafts(current => {
+      const next: DraftState = { text: "", busy: false };
+      Object.assign(next, current[id], patch);
+      return { ...current, [id]: next };
+    });
   }
 
   async function makeDraft(row: EventRow) {
