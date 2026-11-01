@@ -12,6 +12,8 @@ const PUBLIC_PATHS = [
   "/sw.js",
   "/icon-192.png",
   "/icon-512.png",
+  "/api/facebook/callback",
+  "/api/facebook/webhook",
 ];
 
 export function proxy(request: NextRequest) {
