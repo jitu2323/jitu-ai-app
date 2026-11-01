@@ -79,7 +79,7 @@ export default function Home() {
         </div>
         <div className="bottom-panel flex flex-col justify-center"><p className="section-kicker">WHAT'S NEXT</p><p className="mt-2 text-sm font-semibold text-white">More intelligence is evolving.</p><p className="mt-1 text-xs leading-6 text-slate-400">New capabilities will appear here as they become ready.</p></div>
       </section>
-      <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-slate-500"><span>JITU AI · HUMAN × INTELLIGENCE</span><span>AI outputs are drafts. You stay in control.</span></footer>
+      <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-slate-500"><span>JITU AI · HUMAN × INTELLIGENCE</span><span className="flex flex-wrap gap-4"><Link href="/privacy" className="hover:text-cyan-300">Privacy</Link><Link href="/terms" className="hover:text-cyan-300">Terms</Link><Link href="/data-deletion" className="hover:text-cyan-300">Data deletion</Link><span>AI outputs are drafts. You stay in control.</span></span></footer>
     </main>
   );
 }
