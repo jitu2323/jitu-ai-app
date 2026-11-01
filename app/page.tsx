@@ -55,7 +55,7 @@ export default function Home() {
         <div><p className="portfolio-overline">OUR APPROACH</p><h2>AI that assists. You stay in control.</h2></div>
         <p>JITU AI is built around useful workflows—not technology for its own sake. Review AI-generated drafts before sending or publishing them.</p>
       </section>
-      <footer className="portfolio-footer"><span>© {new Date().getFullYear()} JITU AI · HUMAN × INTELLIGENCE</span><span><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/data-deletion">Data deletion</Link></span></footer>
+      <footer className="portfolio-footer"><span>© 2026 JITU AI · HUMAN × INTELLIGENCE</span><span><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/data-deletion">Data deletion</Link></span></footer>
     </main>
   );
 }
