@@ -5,6 +5,9 @@ import { COOKIE_NAME, gateEnabled, isAuthorized } from "./lib/access";
 const PUBLIC_PATHS = [
   "/login",
   "/api/login",
+  "/privacy",
+  "/terms",
+  "/data-deletion",
   "/manifest.webmanifest",
   "/sw.js",
   "/icon-192.png",
