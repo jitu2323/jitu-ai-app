@@ -1,4 +1,5 @@
-import Link from "next/link";\nimport AuthControls from "./auth-controls";
+import Link from "next/link";
+import AuthControls from "./auth-controls";
 
 const links = [
   { href: "/", label: "JITU AI" },
@@ -25,6 +26,7 @@ export default function Nav() {
           {l.label}
         </Link>
       ))}
+      <AuthControls />
     </nav>
   );
 }
