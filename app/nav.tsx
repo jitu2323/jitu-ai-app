@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "next/link";\nimport AuthControls from "./auth-controls";
 
 const links = [
   { href: "/", label: "JITU AI" },
