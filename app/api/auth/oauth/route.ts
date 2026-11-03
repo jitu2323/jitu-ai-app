@@ -1,0 +1,16 @@
+import { NextResponse } from "next/server";
+const providers = new Set(["google", "facebook", "github"]);
+export async function GET(request: Request) {
+  const { searchParams, origin } = new URL(request.url);
+  const provider = (searchParams.get("provider") || "").toLowerCase();
+  if (!providers.has(provider)) return NextResponse.json({ error: "Unsupported sign-in provider." }, { status: 400 });
+  const base = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SECRET_KEY || "";
+  if (!base || !key) return NextResponse.json({ error: "Supabase Auth is not configured." }, { status: 503 });
+  const callback = new URL("/auth/callback", process.env.NEXT_PUBLIC_APP_URL || origin);
+  const target = new URL(base + "/auth/v1/authorize");
+  target.searchParams.set("provider", provider);
+  target.searchParams.set("redirect_to", callback.toString());
+  target.searchParams.set("apikey", key);
+  return NextResponse.redirect(target);
+}
