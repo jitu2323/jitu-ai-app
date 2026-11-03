@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 
 export const AUTH_COOKIE = "jitu_auth_session";
 const AUTH_URL = (process.env.SUPABASE_URL ?? "").replace(/\/+$/, "");
-const AUTH_KEY = process.env.SUPABASE_SECRET_KEY ?? "";
+const AUTH_KEY = process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
 export function authConfigured() { return Boolean(AUTH_URL && AUTH_KEY); }
 
