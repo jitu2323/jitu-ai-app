@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import OAuthButtons from "../oauth-buttons";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -40,6 +41,7 @@ export default function Login() {
         <h1 className="mt-3 text-3xl font-bold">Welcome back</h1>
         <p className="mt-2 text-sm text-slate-400">Log in to your JITU AI account.</p>
 
+        <OAuthButtons />
         <label className="mt-6 block text-sm" htmlFor="login-email">Email</label>
         <input id="login-email" className="mt-2 w-full p-3" type="email" autoComplete="email"
           value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
