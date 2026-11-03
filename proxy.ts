@@ -16,7 +16,7 @@ export async function proxy(request: NextRequest) {
   // Normalize only trailing forward slashes. The previous escaped-backslash
   // pattern left a trailing slash and produced malformed //auth/v1 URLs.
   const url = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-  const key = process.env.SUPABASE_SECRET_KEY || "";
+  const key = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
   if (!url || !key) {
     return pathname.startsWith("/api/")
       ? NextResponse.json({ error: "Account system is not configured." }, { status: 503 })
