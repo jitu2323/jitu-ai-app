@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const origin = new URL(request.url).origin;
   const redirectTo = (process.env.NEXT_PUBLIC_APP_URL || origin).replace(/\/+$/, "") + "/reset-password";
   const base = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-  const r = await fetch(base + "/auth/v1/recover", { method: "POST", headers: { apikey: process.env.SUPABASE_SECRET_KEY || "", "Content-Type": "application/json" }, body: JSON.stringify({ email, redirect_to: redirectTo }), cache: "no-store" });
+  const r = await fetch(base + "/auth/v1/recover", { method: "POST", headers: { apikey: process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "", "Content-Type": "application/json" }, body: JSON.stringify({ email, redirect_to: redirectTo }), cache: "no-store" });
   if (!r.ok) return NextResponse.json({ error: "Could not send reset email. Check Auth email settings." }, { status: 502 });
   return NextResponse.json({ ok: true, message: "If this email is registered, a password reset link will be sent." });
 }
