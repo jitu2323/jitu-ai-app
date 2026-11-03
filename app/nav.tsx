@@ -5,6 +5,7 @@ const links = [
   { href: "/chat", label: "AI Chat" },
   { href: "/post", label: "Post Studio" },
   { href: "/reply", label: "Reply AI" },
+  { href: "/plugins", label: "Plugin Center" },
   { href: "/integrations", label: "Facebook Page" },
   { href: "/moderator", label: "Page Inbox" },
   { href: "/write", label: "Writing Lab" },
