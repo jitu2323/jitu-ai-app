@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   } catch { return NextResponse.json({ error: "Invalid session." }, { status: 400 }); }
   if (!access_token || !refresh_token) return NextResponse.json({ error: "Missing OAuth session tokens." }, { status: 400 });
   const base = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-  const key = process.env.SUPABASE_SECRET_KEY || "";
+  const key = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
   const verify = await fetch(base + "/auth/v1/user", { headers: { apikey: key, Authorization: "Bearer " + access_token }, cache: "no-store" });
   if (!verify.ok) return NextResponse.json({ error: "Could not verify provider session." }, { status: 401 });
   const user = await verify.json();
