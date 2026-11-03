@@ -3,15 +3,57 @@ import { authConfigured, supabaseAuth } from "../../../../lib/user-auth";
 
 export async function POST(request: Request) {
   if (!authConfigured()) return NextResponse.json({ error: "Account system is not configured." }, { status: 503 });
+
   let email = "", password = "";
-  try { const b = await request.json(); email = typeof b.email === "string" ? b.email.trim().toLowerCase() : ""; password = typeof b.password === "string" ? b.password : ""; } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
-  if (!/^\S+@\S+\.\S+$/.test(email)) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
+  try {
+    const b = await request.json();
+    email = typeof b.email === "string" ? b.email.trim().toLowerCase() : "";
+    password = typeof b.password === "string" ? b.password : "";
+  } catch {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+
+  if (!/^\\S+@\\S+\\.\\S+$/.test(email)) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   if (password.length < 8) return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
-  const r = await supabaseAuth("signup", { email, password });
+
+  // Send confirmation links back to this app's callback so the browser can
+  // establish the JITU AI session after the user confirms their email.
+  const appOrigin = new URL(request.url).origin;
+  const emailRedirectTo = (process.env.NEXT_PUBLIC_APP_URL || appOrigin).replace(/\\/+$/, "") + "/auth/callback";
+
+  const r = await supabaseAuth("signup", {
+    email,
+    password,
+    options: { emailRedirectTo },
+  });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) return NextResponse.json({ error: data.msg || data.message || data.error_description || "Could not create account." }, { status: r.status });
-  if (!data.access_token) return NextResponse.json({ ok: true, confirmationRequired: true, message: "Check your email to confirm your account, then log in." });
+
+  if (!r.ok) {
+    return NextResponse.json({
+      error: data.msg || data.message || data.error_description || "Could not create account.",
+    }, { status: r.status });
+  }
+
+  if (!data.access_token) {
+    return NextResponse.json({
+      ok: true,
+      confirmationRequired: true,
+      message: "Account created. Check your inbox and spam folder for the confirmation email, then return here to log in.",
+    });
+  }
+
   const response = NextResponse.json({ ok: true });
-  response.cookies.set("jitu_auth_session", JSON.stringify({ access_token: data.access_token, refresh_token: data.refresh_token, expires_at: data.expires_at, user: data.user }), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
+  response.cookies.set("jitu_auth_session", JSON.stringify({
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+    expires_at: data.expires_at,
+    user: data.user,
+  }), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  });
   return response;
 }
