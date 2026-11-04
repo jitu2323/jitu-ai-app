@@ -42,7 +42,7 @@ export default function Integrations() {
     await refresh(); setBusy(false);
   }
 
-  return <main className="mx-auto min-h-screen max-w-5xl p-4 sm:p-8">
+  return <main className="integration-page mx-auto min-h-screen max-w-5xl p-4 sm:p-8">
     <div className="mb-6"><Link href="/" className="text-sm text-cyan-300">← JITU AI workspace</Link><p className="mt-6 text-xs font-bold tracking-[.25em] text-cyan-300">PLUGIN MARKETPLACE · CHANNELS</p><h1 className="mt-2 text-3xl font-black text-white sm:text-4xl">Connect your business</h1><p className="mt-3 max-w-2xl text-sm leading-7 text-slate-400">Each business owner connects their own Facebook Page using Meta's secure permission screen. Your Page credentials are not shared with other JITU AI users.</p></div>
     <section className="rounded-3xl border border-white/10 bg-slate-900/70 p-5 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-4"><div className="flex items-center gap-3"><div className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-500/15 text-2xl">f</div><div><h2 className="text-xl font-bold text-white">Facebook Page Moderator</h2><p className="text-xs text-slate-400">Messenger · Comments · Page events</p></div></div><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">{status?.connected ? "Connected" : "Not connected"}</span></div>
