@@ -84,7 +84,7 @@ export default function ModeratorInbox() {
     } catch (e) { updateDraft(row.id, { busy: false, error: e instanceof Error ? e.message : "Facebook action failed" }); }
   }
 
-  return <main className="mx-auto min-h-screen max-w-5xl p-4 sm:p-8">
+  return <main className="moderator-page mx-auto min-h-screen max-w-5xl p-4 sm:p-8">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Link href="/integrations" className="text-sm text-cyan-300">← Plugins</Link>
       <button onClick={load} disabled={loading} className="rounded-xl border border-white/15 px-4 py-2 text-sm text-white disabled:opacity-50">{loading ? "Refreshing…" : "Refresh inbox"}</button>
