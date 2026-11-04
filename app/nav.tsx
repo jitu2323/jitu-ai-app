@@ -12,6 +12,8 @@ const links = [
   { href: "/ledger", label: "Ledger" },
   { href: "/orders", label: "Orders" },
   { href: "/shop", label: "My Business" },
+  { href: "/integrations", label: "Integrations" },
+  { href: "/moderator", label: "Page Moderator" },
 ];
 
 export default function Nav() {
