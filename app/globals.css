@@ -423,3 +423,32 @@ button.border-gray-400 { color:#303640 !important; background:#fff !important; b
 .auth-card input::placeholder { color:#98a0aa !important; }
 .auth-card a { color:#4b5563 !important; }
 .auth-card a:hover { color:#17191d !important; }
+
+
+/* Light Premium surfaces for Facebook integrations and moderation */
+.integration-page, .moderator-page { color:#17191d !important; }
+.integration-page [class*="bg-slate-900"], .moderator-page [class*="bg-slate-900"] { background:#fff !important; }
+.integration-page [class*="border-white/10"], .moderator-page [class*="border-white/10"] { border-color:#e5e8ec !important; }
+.integration-page [class*="border-white/15"], .moderator-page [class*="border-white/15"] { border-color:#dfe3e8 !important; }
+.integration-page .text-white, .moderator-page .text-white { color:#20242a !important; }
+.integration-page .text-slate-200, .moderator-page .text-slate-200 { color:#424b56 !important; }
+.integration-page .text-slate-300, .moderator-page .text-slate-300 { color:#59636f !important; }
+.integration-page .text-slate-400, .moderator-page .text-slate-400,
+.integration-page .text-slate-500, .moderator-page .text-slate-500 { color:#737c87 !important; }
+.integration-page .text-cyan-300, .moderator-page .text-cyan-300,
+.integration-page .text-cyan-200, .moderator-page .text-cyan-200 { color:#59636f !important; }
+.integration-page .text-emerald-300, .moderator-page .text-emerald-300 { color:#287a52 !important; }
+.integration-page .text-rose-200, .moderator-page .text-rose-200 { color:#b54745 !important; }
+.integration-page .text-amber-200, .moderator-page .text-amber-200,
+.integration-page .text-amber-300, .moderator-page .text-amber-300 { color:#8a674d !important; }
+.integration-page [class*="bg-white/5"], .moderator-page [class*="bg-white/5"] { background:#f6f7f9 !important; }
+.integration-page [class*="bg-blue-500/15"] { background:#eef1f4 !important; color:#303640 !important; }
+.integration-page [class*="bg-emerald-400/5"] { background:#f1f6f2 !important; }
+.integration-page [class*="border-emerald-400/20"] { border-color:#dcebe2 !important; }
+.integration-page .bg-violet-600, .moderator-page .bg-violet-600,
+.integration-page .bg-blue-600, .moderator-page .bg-blue-600,
+.integration-page .bg-emerald-600, .moderator-page .bg-emerald-600 {
+  background:#20242b !important; color:#fff !important; border-color:#20242b !important;
+}
+.integration-page .text-blue-500 { color:#59636f !important; }
+.integration-page select, .moderator-page textarea { background:#fff !important; color:#17191d !important; }
