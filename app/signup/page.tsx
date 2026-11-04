@@ -47,8 +47,8 @@ export default function Signup() {
   }
 
   return (
-    <main className="mx-auto flex min-h-[85vh] max-w-md flex-col justify-center p-5">
-      <div className="rounded-2xl border border-slate-700 bg-slate-900/70 p-7">
+    <main className="auth-page mx-auto flex min-h-[85vh] max-w-md flex-col justify-center p-5">
+      <div className="auth-card rounded-2xl border border-slate-700 bg-slate-900/70 p-7">
         <p className="text-xs font-bold tracking-[.2em] text-blue-300">HUMAN × INTELLIGENCE</p>
         <h1 className="mt-3 text-3xl font-bold">Create your account</h1>
         <p className="mt-2 text-sm text-slate-400">Your own private JITU AI workspace.</p>
