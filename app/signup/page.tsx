@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import OAuthButtons from "../oauth-buttons";
 
 export default function Signup() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -38,7 +40,7 @@ export default function Signup() {
         setMsg(d.message);
         return;
       }
-      window.location.href = "/";
+      router.replace("/");
     } catch {
       setError("Could not reach the server.");
     } finally {
