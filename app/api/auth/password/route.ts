@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
+import { rateLimit } from "../../../../lib/limit";
 import { authConfigured } from "../../../../lib/user-auth";
 export async function POST(request: Request) {
+  if (!rateLimit(request, "auth-password-update", 5, 10 * 60 * 1000)) {
+    return NextResponse.json({ error: "Too many password update attempts. Please wait and try again." }, { status: 429 });
+  }
   if (!authConfigured()) return NextResponse.json({ error: "Account system is not configured." }, { status: 503 });
   let access_token = "", password = "";
   try { const body = await request.json(); access_token = typeof body.access_token === "string" ? body.access_token : ""; password = typeof body.password === "string" ? body.password : ""; }
