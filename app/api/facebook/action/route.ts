@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     const url = "https://graph.facebook.com/v26.0/" + (action === "send_message" ? pageId + "/messages" : targetId) + "?access_token=" + encodeURIComponent(token);
     let response: Response;
     if (action === "send_message") {
-      response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipient: { id: targetId }, message: { text: message }, messaging_type: "RESPONSE" } });
+      response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipient: { id: targetId }, message: { text: message }, messaging_type: "RESPONSE" }) });
     } else if (action === "reply_comment") {
       response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message }) });
     } else if (action === "hide_comment") {
