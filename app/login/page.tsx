@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import OAuthButtons from "../oauth-buttons";
 
 export default function Login() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -23,7 +25,7 @@ export default function Login() {
       });
       const d = await r.json();
       if (r.ok) {
-        window.location.href = "/";
+        router.replace("/");
         return;
       }
       setError(d.error || "Login failed.");
