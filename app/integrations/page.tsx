@@ -17,11 +17,12 @@ export default function Integrations() {
     const p = await fetch("/api/facebook/pages", { cache: "no-store" }).then(r => r.json()).catch(() => null);
     if (p?.pages) setPages(p.pages);
   }
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { refresh(); const q = new URLSearchParams(location.search); if (q.get("connected") === "1") setMessage("Facebook login successful. Choose the Page you want JITU AI to moderate."); if (q.get("error")) setMessage("Facebook connection could not be completed: " + q.get("error")); }, []);
 
   async function connect() {
     setBusy(true); setMessage("");
-    try { const r = await fetch("/api/facebook/connect"); const d = await r.json(); if (!r.ok) throw new Error(d.error); location.href = d.url; }
+    try { const r = await fetch("/api/facebook/connect"); const d = await r.json(); if (!r.ok) throw new Error(d.error); window.location.assign(d.url); }
     catch (e) { setMessage(e instanceof Error ? e.message : "Could not start Facebook login."); setBusy(false); }
   }
   async function choosePage() {
@@ -43,7 +44,7 @@ export default function Integrations() {
   }
 
   return <main className="integration-page mx-auto min-h-screen max-w-5xl p-4 sm:p-8">
-    <div className="mb-6"><Link href="/" className="text-sm text-cyan-300">← JITU AI workspace</Link><p className="mt-6 text-xs font-bold tracking-[.25em] text-cyan-300">PLUGIN MARKETPLACE · CHANNELS</p><h1 className="mt-2 text-3xl font-black text-white sm:text-4xl">Connect your business</h1><p className="mt-3 max-w-2xl text-sm leading-7 text-slate-400">Each business owner connects their own Facebook Page using Meta's secure permission screen. Your Page credentials are not shared with other JITU AI users.</p></div>
+    <div className="mb-6"><Link href="/" className="text-sm text-cyan-300">← JITU AI workspace</Link><p className="mt-6 text-xs font-bold tracking-[.25em] text-cyan-300">PLUGIN MARKETPLACE · CHANNELS</p><h1 className="mt-2 text-3xl font-black text-white sm:text-4xl">Connect your business</h1><p className="mt-3 max-w-2xl text-sm leading-7 text-slate-400">Each business owner connects their own Facebook Page using Meta&apos;s secure permission screen. Your Page credentials are not shared with other JITU AI users.</p></div>
     <section className="rounded-3xl border border-white/10 bg-slate-900/70 p-5 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-4"><div className="flex items-center gap-3"><div className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-500/15 text-2xl">f</div><div><h2 className="text-xl font-bold text-white">Facebook Page Moderator</h2><p className="text-xs text-slate-400">Messenger · Comments · Page events</p></div></div><span className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">{status?.connected ? "Connected" : "Not connected"}</span></div>
       {status?.connected && status.page ? <div className="mt-6 rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-4"><p className="text-xs text-emerald-300">CONNECTED PAGE</p><p className="mt-1 text-lg font-bold text-white">{status.page.name}</p><p className="text-xs text-slate-400">Page ID: {status.page.id}</p><button disabled={busy} onClick={disconnect} className="mt-4 rounded-xl border border-rose-400/30 px-4 py-2 text-sm text-rose-200 disabled:opacity-50">Disconnect Page</button></div> :
