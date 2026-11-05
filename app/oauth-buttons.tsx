@@ -6,7 +6,7 @@ export default function OAuthButtons() {
   function start(provider: string) {
     if (busy) return;
     setBusy(provider); setError("");
-    window.location.href = "/api/auth/oauth?provider=" + provider;
+    window.location.assign("/api/auth/oauth?provider=" + encodeURIComponent(provider));
   }
   return <div className="auth-oauth mt-5 space-y-2">
     <div className="relative py-2 text-center text-xs text-slate-400"><span className="bg-slate-900 px-3">OR CONTINUE WITH</span></div>
