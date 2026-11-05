@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
+import { rateLimit } from "../../../../lib/limit";
 import { authConfigured, supabaseAuth } from "../../../../lib/user-auth";
 
 export async function POST(request: Request) {
+  if (!rateLimit(request, "auth-signup", 8, 60 * 60 * 1000)) {
+    return NextResponse.json({ error: "Too many account creation attempts. Please try again later." }, { status: 429 });
+  }
   if (!authConfigured()) return NextResponse.json({ error: "Account system is not configured." }, { status: 503 });
 
   let email = "", password = "";
@@ -16,8 +20,6 @@ export async function POST(request: Request) {
   if (!/^\S+@\S+\.\S+$/.test(email)) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   if (password.length < 8) return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
 
-  // Send confirmation links back to this app's callback so the browser can
-  // establish the JITU AI session after the user confirms their email.
   const appOrigin = new URL(request.url).origin;
   const configuredBase = process.env.NEXT_PUBLIC_APP_URL || appOrigin;
   const appBase = configuredBase.endsWith("/") ? configuredBase.slice(0, -1) : configuredBase;
