@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { rateLimit } from "../../../../lib/limit";
 import { authConfigured, supabaseAuth } from "../../../../lib/user-auth";
+import { isCompromisedPassword } from "../../../../lib/password-safety";
 
 export async function POST(request: Request) {
   if (!rateLimit(request, "auth-signup", 8, 60 * 60 * 1000)) {
@@ -19,6 +20,11 @@ export async function POST(request: Request) {
 
   if (!/^\S+@\S+\.\S+$/.test(email)) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   if (password.length < 8) return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
+  try {
+    if (await isCompromisedPassword(password)) return NextResponse.json({ error: "This password appears in known data breaches. Choose a different password." }, { status: 400 });
+  } catch {
+    return NextResponse.json({ error: "Password safety check is temporarily unavailable. Please try again." }, { status: 503 });
+  }
 
   const appOrigin = new URL(request.url).origin;
   const configuredBase = process.env.NEXT_PUBLIC_APP_URL || appOrigin;
