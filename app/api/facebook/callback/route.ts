@@ -4,6 +4,10 @@ import { getUserSession } from "../../../../lib/user-auth";
 
 export async function GET(request: NextRequest) {
   const target = new URL("/integrations", request.url);
+  if (!process.env.META_APP_ID || !process.env.META_APP_SECRET || !process.env.META_REDIRECT_URI || !process.env.META_WEBHOOK_VERIFY_TOKEN) {
+    target.searchParams.set("error", "integration_not_configured");
+    return NextResponse.redirect(target);
+  }
   const session = await getUserSession();
   const appUserId = session?.user?.id;
   if (!appUserId) {
