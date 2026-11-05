@@ -118,6 +118,7 @@ export default function PhoneCheck() {
   const galleryRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPhone(loadShop().phone);
   }, []);
 
