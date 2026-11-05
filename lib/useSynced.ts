@@ -48,6 +48,7 @@ export function useSynced<T extends WithId>(kind: string, localKey: string) {
     let cancelled = false;
     const local = readLocal<T>(localKey);
     ref.current = local;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setItems(local);
 
     (async () => {
