@@ -17,6 +17,7 @@ export default function MyShop() {
   const [sync, setSync] = useState("Loading...");
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setShop(loadShop());
     pullShop().then((s) => {
       if (s) {
