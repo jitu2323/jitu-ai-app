@@ -44,8 +44,11 @@ export default function PostGenerator() {
 
   useEffect(() => {
     const s = loadShop();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setShop(s.name);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setProduct(s.sells);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPhone(s.phone);
   }, []);
 
