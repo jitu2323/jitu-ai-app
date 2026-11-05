@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-type EventRow = { id: number; page_id: string; object: string; event: Record<string, any>; received_at: string };
+type EventPayload = { field?: string; value?: { comment_id?: string; item?: string; message?: string; id?: string; from?: { name?: string } }; sender?: { name?: string; id?: string }; message?: { text?: string }; postback?: { title?: string } };
+type EventRow = { id: number; page_id: string; object: string; event: EventPayload; received_at: string };
 type DraftState = { text: string; busy: boolean; error?: string; done?: string };
 
 function eventDetails(row: EventRow) {
@@ -46,6 +47,7 @@ export default function ModeratorInbox() {
     } catch (e) { setError(e instanceof Error ? e.message : "Could not load inbox"); }
     finally { setLoading(false); }
   }
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, []);
 
   function updateDraft(id: number, patch: Partial<DraftState>) {
