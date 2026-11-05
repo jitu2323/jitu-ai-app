@@ -8,9 +8,10 @@ export async function proxy(request: NextRequest) {
   if (PUBLIC_PATHS.includes(pathname)) return NextResponse.next();
 
   const raw = request.cookies.get("jitu_auth_session")?.value;
-  let session: any = null;
-  try { if (raw) session = JSON.parse(raw); } catch {
-    try { if (raw) session = JSON.parse(decodeURIComponent(raw)); } catch {}
+  type AuthSession = { access_token?: string; refresh_token?: string; expires_at?: number; user?: { id: string; email?: string } };
+  let session: AuthSession | null = null;
+  try { if (raw) session = JSON.parse(raw) as AuthSession; } catch {
+    try { if (raw) session = JSON.parse(decodeURIComponent(raw)) as AuthSession; } catch {}
   }
 
   // Normalize only trailing forward slashes. The previous escaped-backslash
@@ -23,7 +24,7 @@ export async function proxy(request: NextRequest) {
       : new NextResponse("JITU AI account system is not configured.", { status: 503 });
   }
 
-  let response = NextResponse.next();
+  const response = NextResponse.next();
   let user = null;
   if (session?.access_token) {
     let verify = await fetch(url + "/auth/v1/user", {
