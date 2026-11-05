@@ -28,7 +28,7 @@ export default function Home() {
         </div>
         <div className="portfolio-brand-card" aria-label="JITU AI brand identity">
           <div className="brand-card-top"><span>JITU AI</span><span>PRODUCT OVERVIEW / 001</span></div>
-          <div className="brand-monogram">J<span>.</span></div>
+          <div className="brand-monogram" aria-hidden="true">✦</div>
           <div className="brand-card-bottom"><strong>Human × Intelligence</strong><span>DESIGNED TO SUPPORT REAL WORK</span></div>
         </div>
       </section>
