@@ -71,6 +71,7 @@ export default function Signup() {
             {showPassword ? "Hide" : "Show"}
           </button>
         </div>
+        <p className="mt-2 text-xs text-slate-400">Password is screened against known breach data using a privacy-preserving hash check.</p>
 
         <label className="mt-4 block text-sm" htmlFor="signup-confirm">Confirm password</label>
         <div className="relative mt-2">
