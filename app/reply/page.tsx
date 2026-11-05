@@ -48,6 +48,7 @@ export default function ReplyDrafter() {
     if (s.sells) lines.push("We sell: " + s.sells);
     if (s.delivery) lines.push("Delivery and payment: " + s.delivery);
     if (s.phone) lines.push("Shop phone: " + s.phone);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setShopInfo(lines.join("\n"));
   }, []);
 
