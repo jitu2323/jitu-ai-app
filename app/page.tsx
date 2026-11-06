@@ -9,6 +9,8 @@ const TOOLS = [
   { href: "/ledger", icon: "৳", tag: "FINANCE", title: "Smart Ledger", text: "Keep track of balances, payments and expenses.", tone: "green" },
   { href: "/orders", icon: "□", tag: "OPERATIONS", title: "Order Management", text: "Organise customer orders and their progress.", tone: "orange" },
   { href: "/shop", icon: "⌂", tag: "BUSINESS PROFILE", title: "My Business", text: "Manage the business details used across your tools.", tone: "slate" },
+  { href: "/integrations", icon: "⌘", tag: "CONNECTIONS", title: "Integrations", text: "Connect Facebook and manage your business channels.", tone: "indigo" },
+  { href: "/moderator", icon: "✉", tag: "CUSTOMER CARE", title: "Page Moderator", text: "Review Page activity and approve AI-assisted replies.", tone: "teal" },
 ];
 
 export default function Home() {
@@ -24,7 +26,7 @@ export default function Home() {
             <Link href="/chat" className="portfolio-primary">Open AI workspace <span>↗</span></Link>
             <Link href="/shop" className="portfolio-secondary">Configure business</Link>
           </div>
-          <div className="portfolio-proof"><span>01 <small>UNIFIED WORKSPACE</small></span><span>08 <small>PRODUCTIVITY TOOLS</small></span><span>01 <small>CONNECTED EXPERIENCE</small></span></div>
+          <div className="portfolio-proof"><span>01 <small>UNIFIED WORKSPACE</small></span><span>10 <small>WORKSPACE MODULES</small></span><span>01 <small>CONNECTED EXPERIENCE</small></span></div>
         </div>
         <div className="portfolio-brand-card" aria-label="JITU AI brand identity">
           <div className="brand-card-top"><span>JITU AI</span><span>PRODUCT OVERVIEW / 001</span></div>
@@ -36,7 +38,7 @@ export default function Home() {
       <section className="portfolio-section">
         <div className="section-heading">
           <div><p className="portfolio-overline">WORKSPACE MODULES</p><h2>Tools for the work that matters.</h2><p>Choose a workspace to get started.</p></div>
-          <span className="module-count">08 MODULES</span>
+          <span className="module-count">10 MODULES</span>
         </div>
         <div className="portfolio-tool-grid">
           {TOOLS.map((tool, index) => (

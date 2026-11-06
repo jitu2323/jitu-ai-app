@@ -1,0 +1,14 @@
+import { NextRequest, NextResponse } from "next/server";
+import { decrypt, metaConfigured } from "../../../../lib/facebook";
+import { supabaseConfigured, supabaseFetch } from "../../../../lib/supabase";
+export async function GET(request: NextRequest) {
+  if (!metaConfigured() || !supabaseConfigured()) return NextResponse.json({ connected: false, configured: false });
+  try {
+    const id = decrypt(request.cookies.get("jitu_fb_identity")?.value || "");
+    const res = await supabaseFetch("facebook_connections?fb_user_id=eq." + encodeURIComponent(id) + "&select=page_id,page_name&order=updated_at.desc&limit=1");
+    if (!res.ok) return NextResponse.json({ connected: false, configured: true });
+    const rows = await res.json();
+    const page = rows[0] ? { id: rows[0].page_id, name: rows[0].page_name } : undefined;
+    return NextResponse.json({ connected: Boolean(page), configured: true, page });
+  } catch { return NextResponse.json({ connected: false, configured: true }); }
+}
