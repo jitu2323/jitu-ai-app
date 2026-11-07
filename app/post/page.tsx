@@ -43,13 +43,16 @@ export default function PostGenerator() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    const s = loadShop();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setShop(s.name);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setProduct(s.sells);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPhone(s.phone);
+    let active = true;
+    loadShop().then((s) => {
+      if (!active) return;
+      setShop(s.name);
+      setProduct(s.sells);
+      setPhone(s.phone);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function generate() {

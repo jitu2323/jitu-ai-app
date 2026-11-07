@@ -118,8 +118,13 @@ export default function PhoneCheck() {
   const galleryRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPhone(loadShop().phone);
+    let active = true;
+    loadShop().then((shop) => {
+      if (active) setPhone(shop.phone);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {

@@ -17,16 +17,15 @@ export default function MyShop() {
   const [sync, setSync] = useState("Loading...");
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setShop(loadShop());
-    pullShop().then((s) => {
-      if (s) {
-        setShop(s);
-        setSync("Synced");
-      } else {
-        setSync("Offline: saved on this device only");
-      }
+    let active = true;
+    Promise.all([loadShop(), pullShop()]).then(([local, remote]) => {
+      if (!active) return;
+      setShop(remote ?? local);
+      setSync(remote ? "Synced" : "Offline: saved on this device only");
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
   function update(field: keyof ShopInfo, value: string) {
@@ -35,8 +34,9 @@ export default function MyShop() {
   }
 
   async function save() {
-    if (!saveShop(shop)) {
-      setError("Could not save in this browser.");
+    const saved = await saveShop(shop);
+    if (!saved) {
+      setError("Could not save in this browser. Please check that you are logged in.");
       return;
     }
     setError("");
