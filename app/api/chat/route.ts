@@ -1,6 +1,6 @@
 import { rateLimit } from "../../../lib/limit";
 
-const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
+const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
 
 const SYSTEM_PROMPT =
   "You are JITU AI, a friendly assistant for small business owners in Bangladesh. " +
