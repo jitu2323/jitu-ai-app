@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     if (!owned.ok || !(await owned.json()).length) return NextResponse.json({ error: "This Page is not connected to your JITU AI account." }, { status: 403 });
 
     const prompt = "You write helpful, natural customer-service replies for a small business in Bangladesh. Reply in the same language as the customer. Be concise, polite, and never invent prices, stock, delivery promises, or policies. If information is missing, ask a short clarifying question. This is a draft for human review only.\nChannel: " + channel + "\nCustomer text: " + text;
-    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+    const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
