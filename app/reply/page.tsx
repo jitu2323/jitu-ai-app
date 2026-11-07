@@ -42,14 +42,19 @@ export default function ReplyDrafter() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    const s = loadShop();
-    const lines: string[] = [];
-    if (s.name) lines.push("Shop name: " + s.name);
-    if (s.sells) lines.push("We sell: " + s.sells);
-    if (s.delivery) lines.push("Delivery and payment: " + s.delivery);
-    if (s.phone) lines.push("Shop phone: " + s.phone);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setShopInfo(lines.join("\n"));
+    let active = true;
+    loadShop().then((s) => {
+      if (!active) return;
+      const lines: string[] = [];
+      if (s.name) lines.push("Shop name: " + s.name);
+      if (s.sells) lines.push("We sell: " + s.sells);
+      if (s.delivery) lines.push("Delivery and payment: " + s.delivery);
+      if (s.phone) lines.push("Shop phone: " + s.phone);
+      setShopInfo(lines.join("\n"));
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function generate() {
