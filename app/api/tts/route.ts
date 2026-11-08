@@ -7,6 +7,16 @@ const TIMEOUT_MS = 20_000;
 const SAMPLE_RATE = 24_000;
 
 type AudioResult = { data: string; mimeType: string };
+type GeminiTtsResponse = {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{
+        inlineData?: { data?: unknown };
+        inline_data?: { data?: unknown };
+      }>;
+    };
+  }>;
+};
 
 function pcmToWavBase64(pcmBase64: string): AudioResult {
   const pcm = Buffer.from(pcmBase64, "base64");
@@ -36,8 +46,10 @@ function pcmToWavBase64(pcmBase64: string): AudioResult {
   };
 }
 
-function extractAudio(response: any): AudioResult | null {
-  const candidates = Array.isArray(response?.candidates) ? response.candidates : [];
+function extractAudio(response: unknown): AudioResult | null {
+  if (!response || typeof response !== "object") return null;
+  const payload = response as GeminiTtsResponse;
+  const candidates = Array.isArray(payload.candidates) ? payload.candidates : [];
   for (const candidate of candidates) {
     const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
     for (const part of parts) {
