@@ -13,7 +13,7 @@
 -- Access model:
 -- - New tenancy tables are server-managed. No client write policies are created.
 -- - RLS is enabled on every new public table.
--- - Authenticated users may read only organizations/businesses/branches they belong to.
+-- - Membership-scoped SELECT policies are staged, but no browser table grants are issued yet.
 -- - All writes must go through server routes that validate the Supabase user session,
 --   organization membership, role, business membership and branch relationship.
 -- - Never trust a business_id or branch_id supplied by the browser without re-checking it.
