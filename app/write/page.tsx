@@ -2,6 +2,15 @@
 
 import { useState } from "react";
 
+function normalizeBanglishResult(value: string): string {
+  return value
+    .replace(/আপনাদে+ে?/g, "আপনাদের")
+    .replace(/[ \\t]+([,!?।])/g, "$1")
+    .replace(/([,!?।])(?=\\S)/g, "$1 ")
+    .replace(/[ \\t]{2,}/g, " ")
+    .trim();
+}
+
 const MODES = [
   {
     id: "fix",
@@ -20,6 +29,7 @@ const MODES = [
       "ami bhalo achi -> আমি ভালো আছি",
       "apnader dokan koto tay bondho hoy? -> আপনাদের দোকান কতটায় বন্ধ হয়?",
       "ami apnader dokane ashte chai -> আমি আপনাদের দোকানে আসতে চাই",
+      "Before answering, silently check every word for missing or duplicated Bangla letters and signs. The Banglish word apnader must be written exactly as আপনাদের. Do not insert spaces before punctuation.",
       "Return only the converted Bangla text. Do not explain the conversion.",
     ].join("\n"),
   },
@@ -77,7 +87,7 @@ export default function Write() {
       if (!res.ok) {
         setError(data.error ?? "Something went wrong.");
       } else {
-        setResult(data.reply);
+        setResult(mode === "banglish" ? normalizeBanglishResult(String(data.reply ?? "")) : String(data.reply ?? ""));
       }
     } catch {
       setError("Could not reach the server.");
