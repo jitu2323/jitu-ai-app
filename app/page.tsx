@@ -17,6 +17,7 @@ const NAV_GROUPS = [
     label: "BUSINESS",
     items: [
       { href: "/ledger", icon: "৳", label: "Finance & Ledger" },
+      { href: "/retail", icon: "▣", label: "Retail Business OS" },
       { href: "/orders", icon: "□", label: "Orders" },
       { href: "/shop", icon: "▣", label: "Business profile" },
     ],

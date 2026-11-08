@@ -1,9 +1,10 @@
 import { rateLimit } from "../../../lib/limit";
 import { supabaseConfigured, supabaseFetch } from "../../../lib/supabase";
 
-const KINDS = ["ledger", "orders", "shop", "products"];
+const KINDS = ["ledger", "orders", "shop", "products", "retail_workspace"];
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_JSON = 20000;
+const MAX_RETAIL_JSON = 500000;
 const WINDOW = 10 * 60 * 1000;
 
 function fail(message: string, status = 400) {
@@ -76,7 +77,8 @@ export async function PUT(request: Request) {
   }
   if (!KINDS.includes(kind) || !ID_RE.test(id)) return fail("Invalid request");
   if (data === null || typeof data !== "object") return fail("Invalid data");
-  if (JSON.stringify(data).length > MAX_JSON) return fail("Data is too large");
+  const sizeLimit = kind === "retail_workspace" ? MAX_RETAIL_JSON : MAX_JSON;
+  if (JSON.stringify(data).length > sizeLimit) return fail("Data is too large");
 
   const response = await supabaseFetch("records?on_conflict=user_id,kind,id", {
     method: "POST",
