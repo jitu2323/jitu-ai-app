@@ -13,8 +13,8 @@ const REQUEST_TIMEOUT_MS = 18_000;
 const TRANSIENT_STATUSES = new Set([429, 500, 502, 503, 504]);
 
 /**
- * Rotate across distinct model families when a model is throttled or unavailable.
- * A per-model quota error must not prevent trying another eligible model.
+ * Rotate across distinct supported model families when a model is throttled
+ * or unavailable. Keep the fallback list on currently supported model IDs.
  */
 export async function generateGeminiContent({
   apiKey,
@@ -27,8 +27,8 @@ export async function generateGeminiContent({
     ...new Set([
       primary,
       configuredFallback,
+      "gemini-3.5-flash-lite",
       "gemini-3.1-flash-lite",
-      "gemini-2.5-flash-lite",
     ].filter((value): value is string => Boolean(value))),
   ];
   let lastError: Error = new Error("AI_UNAVAILABLE");
@@ -66,9 +66,7 @@ export async function generateGeminiContent({
       });
 
       if (TRANSIENT_STATUSES.has(response.status)) {
-        lastError = new Error(
-          response.status === 429 ? "AI_BUSY" : "AI_UNAVAILABLE"
-        );
+        lastError = new Error(response.status === 429 ? "AI_BUSY" : "AI_UNAVAILABLE");
         if (index < models.length - 1) {
           console.warn("Gemini model unavailable; trying next fallback", {
             failedModel: model,
@@ -80,8 +78,6 @@ export async function generateGeminiContent({
         throw lastError;
       }
 
-      // A configured model may have been retired or may not be enabled for
-      // this API project. Skip it and try the next known candidate.
       if ((response.status === 400 || response.status === 404) && index < models.length - 1) {
         lastError = new Error("AI_UNAVAILABLE");
         console.warn("Gemini model rejected; trying next fallback", {
