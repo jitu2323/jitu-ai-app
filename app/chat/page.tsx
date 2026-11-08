@@ -122,7 +122,8 @@ export default function Chat() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? "Voice error");
-        const audio = new Audio("data:audio/wav;base64," + data.audio);
+        const mimeType = typeof data.mimeType === "string" ? data.mimeType : "audio/wav";
+        const audio = new Audio("data:" + mimeType + ";base64," + data.audio);
         audioRef.current = audio;
         audio.onended = () => setSpeaking(false);
         audio.onerror = () => setSpeaking(false);
