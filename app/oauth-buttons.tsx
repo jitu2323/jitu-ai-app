@@ -5,7 +5,7 @@ import { useState } from "react";
 const providers = [
   { id: "google", label: "Google", enabled: true },
   { id: "facebook", label: "Facebook", enabled: false },
-  { id: "github", label: "GitHub", enabled: false },
+  { id: "github", label: "GitHub", enabled: true },
 ] as const;
 
 export default function OAuthButtons() {
@@ -43,7 +43,7 @@ export default function OAuthButtons() {
       ))}
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
       <p className="text-center text-xs text-slate-500">
-        Google sign-in is available. Facebook and GitHub sign-in will appear once their provider credentials are configured.
+        Google and GitHub sign-in are available. Facebook sign-in will appear once its provider credentials are configured.
       </p>
     </div>
   );
