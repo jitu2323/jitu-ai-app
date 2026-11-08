@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSynced } from "../lib/useSynced";
 
 type OrderStatus = "New" | "Confirmed" | "Shipped" | "Delivered" | "Cancelled";
@@ -54,17 +54,23 @@ function shortDate(value: string): string {
 }
 
 export default function DashboardLiveData() {
+  const [today, setToday] = useState<string | null>(null);
+  useEffect(() => {
+    // Resolve the visitor-local date after hydration to keep static prerender deterministic.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setToday(localDate());
+  }, []);
+
   const ordersState = useSynced<Order>("orders", "jitu-orders");
   const ledgerState = useSynced<LedgerEntry>("ledger", "jitu-ledger");
 
   const loading =
-    ordersState.status === "Loading..." || ledgerState.status === "Loading...";
+    !today || ordersState.status === "Loading..." || ledgerState.status === "Loading...";
   const signedOut =
     ordersState.status.includes("log in") ||
     ledgerState.status.includes("log in");
 
   const stats = useMemo(() => {
-    const today = localDate();
     const validOrders = ordersState.items.filter(
       (order) => order.status !== "Cancelled"
     );
@@ -118,7 +124,7 @@ export default function DashboardLiveData() {
       .slice(0, 4);
 
     return { todayOrderValue, activeOrders, customerDues, expenses, activity };
-  }, [ordersState.items, ledgerState.items]);
+  }, [ordersState.items, ledgerState.items, today]);
 
   const metrics = [
     {
