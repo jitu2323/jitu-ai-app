@@ -13,6 +13,7 @@ const links = [
   { href: "/scanner", label: "Scanner" },
   { href: "/phone", label: "Phone Check" },
   { href: "/ledger", label: "Ledger" },
+  { href: "/retail", label: "Retail OS" },
   { href: "/orders", label: "Orders" },
   { href: "/shop", label: "My Business" },
   { href: "/integrations", label: "Integrations" },
