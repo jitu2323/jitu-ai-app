@@ -122,6 +122,7 @@ revoke all on table public.businesses from anon, authenticated;
 revoke all on table public.branches from anon, authenticated;
 
 -- Read policies are included for a later explicitly-granted authenticated read path.
+-- No table grants are added here, so the tables remain server-only in this proposal.
 -- No INSERT/UPDATE/DELETE policies are defined: client-side writes are denied.
 drop policy if exists organizations_member_read on public.organizations;
 create policy organizations_member_read
@@ -136,20 +137,11 @@ create policy organizations_member_read
     )
   );
 
-drop policy if exists organization_members_self_or_admin_read on public.organization_members;
-create policy organization_members_self_or_admin_read
+drop policy if exists organization_members_self_read on public.organization_members;
+create policy organization_members_self_read
   on public.organization_members
   for select to authenticated
-  using (
-    user_id = (select auth.uid())
-    or exists (
-      select 1
-      from public.organization_members viewer
-      where viewer.organization_id = organization_members.organization_id
-        and viewer.user_id = (select auth.uid())
-        and viewer.role in ('owner', 'admin')
-    )
-  );
+  using (user_id = (select auth.uid()));
 
 drop policy if exists businesses_member_read on public.businesses;
 create policy businesses_member_read
