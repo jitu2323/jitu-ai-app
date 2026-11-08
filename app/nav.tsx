@@ -27,6 +27,8 @@ export default function Nav() {
   useEffect(() => {
     const saved = window.localStorage.getItem("jitu-ai-theme");
     const initialTheme: Theme = saved === "dark" ? "dark" : "light";
+    // Hydrate the persisted preference after the client mounts to avoid SSR mismatch.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTheme(initialTheme);
     document.documentElement.dataset.theme = initialTheme;
   }, []);
