@@ -1,9 +1,64 @@
 import { rateLimit } from "../../../lib/limit";
 
-const MODEL = process.env.GEMINI_TTS_MODEL ?? "gemini-3.8-flash-lite-tts";
+const MODEL = process.env.GEMINI_TTS_MODEL ?? "gemini-3.8-flash-tts";
 const VOICE = "Kore";
 const TIMEOUT_MS = 20_000;
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+type AudioResult = { data: string; mimeType: string };
+
+function extractAudio(interaction: any): AudioResult | null {
+  // The REST API returns model output in steps[].content[]. The
+  // output_audio convenience property belongs to the SDK, not raw REST JSON.
+  const modelSteps = Array.isArray(interaction?.steps)
+    ? interaction.steps.filter((step: any) => step?.type === "model_output")
+    : [];
+
+  for (const step of modelSteps) {
+    const content = Array.isArray(step?.content) ? step.content : [];
+    const audioBlock = content.find(
+      (item: any) => item?.type === "audio" && typeof item?.data === "string"
+    );
+    if (audioBlock?.data) {
+      return {
+        data: audioBlock.data,
+        mimeType:
+          typeof audioBlock.mime_type === "string"
+            ? audioBlock.mime_type
+            : "audio/wav",
+      };
+    }
+  }
+
+  // Keep compatibility with older Interactions API responses and SDK-shaped
+  // responses in case Google returns the convenience field.
+  if (typeof interaction?.output_audio?.data === "string") {
+    return {
+      data: interaction.output_audio.data,
+      mimeType:
+        typeof interaction.output_audio.mime_type === "string"
+          ? interaction.output_audio.mime_type
+          : "audio/wav",
+    };
+  }
+
+  const legacyAudio = Array.isArray(interaction?.outputs)
+    ? interaction.outputs.find(
+        (item: any) => item?.type === "audio" && typeof item?.data === "string"
+      )
+    : null;
+  if (legacyAudio?.data) {
+    return {
+      data: legacyAudio.data,
+      mimeType:
+        typeof legacyAudio.mime_type === "string"
+          ? legacyAudio.mime_type
+          : "audio/wav",
+    };
+  }
+
+  return null;
+}
 
 async function callGemini(apiKey: string, text: string) {
   const body = JSON.stringify({
@@ -90,16 +145,29 @@ export async function POST(request: Request) {
   }
 
   try {
-    const data = await callGemini(apiKey, text);
-    const audio = data?.output_audio?.data;
-    if (typeof audio !== "string" || !audio) {
-      console.error("Gemini TTS response did not include output_audio.data");
+    const interaction = await callGemini(apiKey, text);
+    const audio = extractAudio(interaction);
+    if (!audio) {
+      // Log only structural metadata. Never log the spoken text or audio bytes.
+      console.error("Gemini TTS response did not include an audio content block", {
+        status: interaction?.status,
+        stepTypes: Array.isArray(interaction?.steps)
+          ? interaction.steps.map((step: any) => step?.type)
+          : [],
+        contentTypes: Array.isArray(interaction?.steps)
+          ? interaction.steps.flatMap((step: any) =>
+              Array.isArray(step?.content)
+                ? step.content.map((item: any) => item?.type)
+                : []
+            )
+          : [],
+      });
       return Response.json({ error: "Voice service returned no audio. Please try again." }, { status: 502 });
     }
-    return Response.json({ audio });
+    return Response.json({ audio: audio.data, mimeType: audio.mimeType });
   } catch (error) {
     if (error instanceof Error && error.message === "TTS_TIMEOUT") {
-      return Response.json({ error: "Voice generation took too long. Switching to device voice is recommended." }, { status: 504 });
+      return Response.json({ error: "Voice generation took too long. Please try again." }, { status: 504 });
     }
     if (error instanceof Error && error.message === "TTS_BUSY") {
       return Response.json({ error: "Voice service is busy. Please try again in a moment." }, { status: 503 });
