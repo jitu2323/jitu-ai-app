@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
+import { useJituTheme } from "../../lib/useJituTheme";
 import { useSynced } from "../../lib/useSynced";
 
 type Product = { id: string; name: string; sku: string; category: string; price: number; cost: number; stock: number; reorder: number };
@@ -33,6 +34,7 @@ function money(value: number, language: "en" | "bn") { return "৳" + new Intl.N
 function makeId(prefix: string) { return prefix + "-" + Date.now().toString(36).toUpperCase(); }
 
 export default function RetailWorkspace() {
+  const { theme, toggleTheme } = useJituTheme();
   const store = useSynced<Workspace>("retail_workspace", "jitu-retail-workspace");
   const [section, setSection] = useState("overview");
   const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace);
@@ -197,7 +199,7 @@ export default function RetailWorkspace() {
       <div className="retail-sidebar-bottom"><span className="retail-status-dot"/><span><strong>JITU AI</strong><small>{store.status}</small></span></div>
     </aside>
     <div className="retail-main">
-      <header className="retail-topbar"><div><span>{workspace.businessName}</span><i>/</i><strong>{sectionTitle}</strong></div><div className="retail-top-actions"><span className="retail-sync-status">● {store.status}</span><Link href="/" className="retail-link-back">JITU workspace ↗</Link><button className="retail-lang-toggle" type="button" onClick={() => void persist({ ...workspace, language: workspace.language === "bn" ? "en" : "bn" })}>{workspace.language === "bn" ? "EN" : "বাংলা"}</button></div></header>
+      <header className="retail-topbar"><div><span>{workspace.businessName}</span><i>/</i><strong>{sectionTitle}</strong></div><div className="retail-top-actions"><span className="retail-sync-status">● {store.status}</span><Link href="/" className="retail-link-back">JITU workspace ↗</Link><button className="retail-theme-toggle" type="button" onClick={toggleTheme} aria-label={workspace.language === "bn" ? (theme === "dark" ? "লাইট মোড চালু করুন" : "ডার্ক মোড চালু করুন") : (theme === "dark" ? "Switch to light mode" : "Switch to dark mode")} aria-pressed={theme === "dark"} title={workspace.language === "bn" ? (theme === "dark" ? "লাইট মোড" : "ডার্ক মোড") : (theme === "dark" ? "Light mode" : "Dark mode")}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>{workspace.language === "bn" ? (theme === "dark" ? "লাইট" : "ডার্ক") : (theme === "dark" ? "Light" : "Dark")}</button><button className="retail-lang-toggle" type="button" onClick={() => void persist({ ...workspace, language: workspace.language === "bn" ? "en" : "bn" })}>{workspace.language === "bn" ? "EN" : "বাংলা"}</button></div></header>
       <div className="retail-content">
         {!ready ? <div className="retail-card retail-empty"><h1>Sign in to continue</h1><p>Log in to your JITU account to access business records.</p><Link href="/login" className="retail-button">Sign in</Link></div> : <>
         {section === "overview" && <>

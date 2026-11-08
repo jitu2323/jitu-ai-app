@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useJituTheme } from "../lib/useJituTheme";
 
 const links = [
   { href: "/", label: "JITU AI" },
@@ -20,26 +20,8 @@ const links = [
   { href: "/moderator", label: "Page Moderator" },
 ];
 
-type Theme = "light" | "dark";
-
 export default function Nav() {
-  const [theme, setTheme] = useState<Theme>("light");
-
-  useEffect(() => {
-    const saved = window.localStorage.getItem("jitu-ai-theme");
-    const initialTheme: Theme = saved === "dark" ? "dark" : "light";
-    // Hydrate the persisted preference after the client mounts to avoid SSR mismatch.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTheme(initialTheme);
-    document.documentElement.dataset.theme = initialTheme;
-  }, []);
-
-  function toggleTheme() {
-    const nextTheme: Theme = theme === "light" ? "dark" : "light";
-    setTheme(nextTheme);
-    document.documentElement.dataset.theme = nextTheme;
-    window.localStorage.setItem("jitu-ai-theme", nextTheme);
-  }
+  const { theme, toggleTheme } = useJituTheme();
 
   return (
     <nav aria-label="Main navigation">
