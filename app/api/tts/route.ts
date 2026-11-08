@@ -171,7 +171,8 @@ export async function POST(request: Request) {
 
   try {
     const audio = await callGemini(apiKey, text);
-    return Response.json(audio);
+    // Match the chat client contract: it reads the base64 payload from data.audio.
+    return Response.json({ audio: audio.data, mimeType: audio.mimeType });
   } catch (error) {
     const code = error instanceof Error ? error.message : "TTS_UNAVAILABLE";
     if (code === "TTS_TIMEOUT") {
