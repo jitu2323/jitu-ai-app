@@ -1,7 +1,7 @@
 import { rateLimit } from "../../../lib/limit";
+import { generateGeminiContent } from "../../../lib/gemini";
 
-const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
-const MAX_IMAGE_CHARS = 2500000;
+const MAX_IMAGE_CHARS = 2_500_000;
 
 const SYSTEM_PROMPT =
   "You are JITU AI, a helpful assistant for small shop owners in Bangladesh. " +
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return Response.json({ error: "Missing GEMINI_API_KEY" }, { status: 500 });
+    return Response.json({ error: "AI is not configured on the server." }, { status: 503 });
   }
 
   let image = "";
@@ -39,50 +39,59 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid request text" }, { status: 400 });
   }
   if (!image || image.length > MAX_IMAGE_CHARS) {
-    return Response.json({ error: "The photo is too large" }, { status: 400 });
+    return Response.json({ error: "The photo is too large. Choose a smaller image." }, { status: 400 });
   }
-  if (!/^[A-Za-z0-9+/=]+$/.test(image)) {
-    return Response.json({ error: "Invalid photo" }, { status: 400 });
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(image)) {
+    return Response.json({ error: "Invalid photo data. Please choose the photo again." }, { status: 400 });
   }
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [
-          {
-            role: "user",
-            parts: [
-              { inlineData: { mimeType: "image/jpeg", data: image } },
-              { text: prompt },
-            ],
-          },
-        ],
-      }),
+  try {
+    const data = await generateGeminiContent({
+      apiKey,
+      systemInstruction: SYSTEM_PROMPT,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { inlineData: { mimeType: "image/jpeg", data: image } },
+            { text: prompt },
+          ],
+        },
+      ],
+    });
+
+    const parts: { text?: string }[] = data?.candidates?.[0]?.content?.parts ?? [];
+    const reply = parts.map((p) => p.text ?? "").join("");
+    if (!reply) {
+      console.error("Gemini vision returned no text", {
+        finishReason: data?.candidates?.[0]?.finishReason,
+        promptFeedback: data?.promptFeedback,
+      });
+      return Response.json(
+        { error: "AI could not read this photo. Try a clearer, well-lit photo." },
+        { status: 502 }
+      );
     }
-  );
 
-  if (!res.ok) {
-    console.error("Gemini vision error:", res.status, await res.text());
+    return Response.json({ reply });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "AI_UNAVAILABLE";
+    if (code === "AI_TIMEOUT") {
+      return Response.json(
+        { error: "Photo analysis took too long. Please try again." },
+        { status: 504 }
+      );
+    }
+    if (code === "AI_BUSY") {
+      return Response.json(
+        { error: "AI is busy right now. Please try again in a moment." },
+        { status: 503 }
+      );
+    }
+    console.error("Gemini vision request failed", error);
     return Response.json(
-      { error: "AI service error. Please try again." },
+      { error: "Photo analysis is temporarily unavailable. Please try again." },
       { status: 502 }
     );
   }
-
-  const data = await res.json();
-  const parts: { text?: string }[] = data?.candidates?.[0]?.content?.parts ?? [];
-  const reply = parts.map((p) => p.text ?? "").join("");
-
-  if (!reply) {
-    return Response.json({ error: "Empty reply" }, { status: 502 });
-  }
-
-  return Response.json({ reply });
 }
