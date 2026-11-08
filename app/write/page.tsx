@@ -21,7 +21,7 @@ const MODES = [
       "apnader dokan koto tay bondho hoy? -> আপনাদের দোকান কতটায় বন্ধ হয়?",
       "ami apnader dokane ashte chai -> আমি আপনাদের দোকানে আসতে চাই",
       "Return only the converted Bangla text. Do not explain the conversion.",
-    ].join("\\n"),
+    ].join("\n"),
   },
   {
     id: "english",
@@ -63,7 +63,7 @@ export default function Write() {
       "",
       "Text:",
       text.trim(),
-    ].join("\\n");
+    ].join("\n");
 
     try {
       const res = await fetch("/api/chat", {
