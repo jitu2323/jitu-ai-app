@@ -3,6 +3,14 @@ type GeminiContent = {
   parts: Array<Record<string, unknown>>;
 };
 
+type GeminiResponse = {
+  candidates?: Array<{
+    content?: { parts?: Array<{ text?: string }> };
+    finishReason?: string;
+  }>;
+  promptFeedback?: unknown;
+};
+
 type GenerateOptions = {
   apiKey: string;
   contents: GeminiContent[];
@@ -20,7 +28,7 @@ export async function generateGeminiContent({
   apiKey,
   contents,
   systemInstruction,
-}: GenerateOptions): Promise<any> {
+}: GenerateOptions): Promise<GeminiResponse> {
   const primary = process.env.GEMINI_MODEL || "gemini-3.8-flash";
   const configuredFallback = process.env.GEMINI_FALLBACK_MODEL;
   const models = [
@@ -55,7 +63,7 @@ export async function generateGeminiContent({
         }
       );
 
-      if (response.ok) return await response.json();
+      if (response.ok) return (await response.json()) as GeminiResponse;
 
       const detail = (await response.text()).slice(0, 500);
       console.error("Gemini model request failed", {
