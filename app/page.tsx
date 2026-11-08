@@ -1,4 +1,5 @@
 import Link from "next/link";
+import DashboardLiveData from "./dashboard-live-data";
 
 const NAV_GROUPS = [
   {
@@ -27,13 +28,6 @@ const NAV_GROUPS = [
       { href: "/moderator", icon: "✉", label: "Page Moderator" },
     ],
   },
-];
-
-const METRICS = [
-  { label: "Today's revenue", value: "—", note: "Connect sales records to view", icon: "৳", tone: "blue" },
-  { label: "Orders in progress", value: "—", note: "Your active orders will appear here", icon: "□", tone: "violet" },
-  { label: "Customer dues", value: "—", note: "Track outstanding balances", icon: "↗", tone: "amber" },
-  { label: "Business expenses", value: "—", note: "Review recorded expenses", icon: "⌁", tone: "green" },
 ];
 
 const SHORTCUTS = [
@@ -113,15 +107,7 @@ export default function Home() {
               <div><span className="dashboard-eyebrow">BUSINESS SNAPSHOT</span><h2>Performance overview</h2><p>Your key business numbers in one place.</p></div>
               <Link href="/ledger" className="dashboard-text-link">Open finance <span>↗</span></Link>
             </div>
-            <div className="dashboard-metric-grid">
-              {METRICS.map((metric) => (
-                <article className="dashboard-metric-card" key={metric.label}>
-                  <div className="metric-card-top"><span className={`metric-icon metric-${metric.tone}`}>{metric.icon}</span><span className="metric-period">OVERVIEW</span></div>
-                  <p>{metric.label}</p><strong className="metric-value">{metric.value}</strong><small>{metric.note}</small>
-                </article>
-              ))}
-            </div>
-            <p className="dashboard-data-note"><span>i</span> Live totals are not connected to this overview yet. Add and connect your business records to populate these figures.</p>
+            <DashboardLiveData />
           </section>
 
           <section className="dashboard-lower-grid">
@@ -135,15 +121,6 @@ export default function Home() {
                     <span className="shortcut-arrow">↗</span>
                   </Link>
                 ))}
-              </div>
-            </div>
-            <div className="dashboard-panel activity-panel">
-              <div className="dashboard-section-heading compact-heading"><div><span className="dashboard-eyebrow">ACTIVITY</span><h2>Recent updates</h2></div><span className="activity-live-label"><span /> LIVE FEED</span></div>
-              <div className="activity-empty">
-                <span className="activity-empty-icon">◷</span>
-                <strong>Your activity will appear here</strong>
-                <p>Sales, orders and business updates will be gathered in this space as connected records become available.</p>
-                <Link href="/orders">View orders <span>↗</span></Link>
               </div>
             </div>
           </section>
