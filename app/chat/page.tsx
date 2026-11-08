@@ -38,18 +38,19 @@ export default function Chat() {
   const [lang, setLang] = useState("bn-BD");
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [readAloud, setReadAloud] = useState(true);
+  const [readAloud, setReadAloud] = useState(false);
   const [autoSend, setAutoSend] = useState(true);
   const [useGemini, setUseGemini] = useState(true);
 
   const recRef = useRef<any>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const sourceRef = useRef<AudioBufferSourceNode | null>(null);
   const transcriptRef = useRef("");
   const messagesRef = useRef<Message[]>([]);
   const loadingRef = useRef(false);
   const settingsRef = useRef({
     lang: "bn-BD",
-    readAloud: true,
+    readAloud: false,
     autoSend: true,
     useGemini: true,
   });
@@ -69,14 +70,17 @@ export default function Chat() {
     return () => {
       synth.removeEventListener("voiceschanged", reload);
       synth.cancel();
-      audioRef.current?.pause();
+      try { sourceRef.current?.stop(); } catch {}
+      void audioContextRef.current?.close();
       recRef.current?.abort?.();
     };
   }, []);
 
   function stopAllAudio() {
-    audioRef.current?.pause();
-    audioRef.current = null;
+    try { sourceRef.current?.stop(); } catch {}
+    sourceRef.current = null;
+    void audioContextRef.current?.close();
+    audioContextRef.current = null;
     window.speechSynthesis?.cancel();
     setSpeaking(false);
   }
@@ -113,7 +117,15 @@ export default function Chat() {
     stopAllAudio();
 
     if (settingsRef.current.useGemini) {
+      let context: AudioContext | null = null;
       try {
+        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+        if (!AudioContextClass) throw new Error("Web Audio is not supported in this browser.");
+        // Unlock audio synchronously from the user's button click before fetching.
+        context = new AudioContextClass();
+        audioContextRef.current = context;
+        const resumePromise = context.resume();
+
         setSpeaking(true);
         const res = await fetch("/api/tts", {
           method: "POST",
@@ -122,20 +134,31 @@ export default function Chat() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? "Voice error");
-        const mimeType = typeof data.mimeType === "string" ? data.mimeType : "audio/wav";
-        const audio = new Audio("data:" + mimeType + ";base64," + data.audio);
-        audioRef.current = audio;
-        audio.onended = () => setSpeaking(false);
-        audio.onerror = () => setSpeaking(false);
-        await audio.play();
+        if (typeof data.audio !== "string" || !data.audio) throw new Error("Voice service returned empty audio.");
+
+        const binary = window.atob(data.audio);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        const audioBuffer = await context.decodeAudioData(bytes.buffer);
+        await resumePromise;
+
+        const source = context.createBufferSource();
+        source.buffer = audioBuffer;
+        source.connect(context.destination);
+        source.onended = () => {
+          setSpeaking(false);
+          sourceRef.current = null;
+          void context?.close();
+          if (audioContextRef.current === context) audioContextRef.current = null;
+        };
+        sourceRef.current = source;
+        source.start(0);
         return;
       } catch (e: any) {
         setSpeaking(false);
-        setNotice(
-          "Gemini voice did not work: " +
-            String(e?.message ?? e).slice(0, 300) +
-            " Trying the browser voice."
-        );
+        if (context) void context.close();
+        if (audioContextRef.current === context) audioContextRef.current = null;
+        setNotice("Gemini voice did not play: " + String(e?.message ?? e).slice(0, 220) + " Tap Read aloud to try again.");
       }
     }
     browserSpeak(clean);
@@ -263,7 +286,7 @@ export default function Chat() {
             checked={readAloud}
             onChange={(e) => setReadAloud(e.target.checked)}
           />
-          <span>Read replies aloud</span>
+          <span>Read replies aloud automatically</span>
         </label>
         <label className="flex items-center gap-2">
           <input
@@ -304,13 +327,16 @@ export default function Chat() {
         {messages.map((m, i) => (
           <div
             key={i}
-            className={
-              m.role === "user"
-                ? "max-w-[85%] self-end whitespace-pre-wrap rounded-2xl bg-blue-600 px-4 py-2 text-white"
-                : "max-w-[85%] self-start whitespace-pre-wrap rounded-2xl bg-gray-200 px-4 py-2 text-black"
-            }
+            className={m.role === "user" ? "max-w-[85%] self-end" : "max-w-[85%] self-start"}
           >
-            {m.text}
+            <div className={m.role === "user" ? "whitespace-pre-wrap rounded-2xl bg-blue-600 px-4 py-2 text-white" : "whitespace-pre-wrap rounded-2xl bg-gray-200 px-4 py-2 text-black"}>
+              {m.text}
+            </div>
+            {m.role === "model" && (
+              <button className="mt-1 rounded-lg border border-gray-400 px-3 py-1 text-xs text-gray-700" onClick={() => speak(m.text)} type="button">
+                🔊 Read aloud
+              </button>
+            )}
           </div>
         ))}
         {loading && <p className="text-gray-400">Thinking...</p>}
