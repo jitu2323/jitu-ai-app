@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 
 const links = [
   { href: "/", label: "JITU AI" },
@@ -16,7 +19,25 @@ const links = [
   { href: "/moderator", label: "Page Moderator" },
 ];
 
+type Theme = "light" | "dark";
+
 export default function Nav() {
+  const [theme, setTheme] = useState<Theme>("light");
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("jitu-ai-theme");
+    const initialTheme: Theme = saved === "dark" ? "dark" : "light";
+    setTheme(initialTheme);
+    document.documentElement.dataset.theme = initialTheme;
+  }, []);
+
+  function toggleTheme() {
+    const nextTheme: Theme = theme === "light" ? "dark" : "light";
+    setTheme(nextTheme);
+    document.documentElement.dataset.theme = nextTheme;
+    window.localStorage.setItem("jitu-ai-theme", nextTheme);
+  }
+
   return (
     <nav aria-label="Main navigation">
       {links.map((l, index) => (
@@ -25,6 +46,17 @@ export default function Nav() {
           {l.label}
         </Link>
       ))}
+      <button
+        type="button"
+        className="theme-toggle"
+        onClick={toggleTheme}
+        aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
+        aria-pressed={theme === "dark"}
+        title={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
+      >
+        <span className="theme-toggle-icon" aria-hidden="true">{theme === "light" ? "☾" : "☀"}</span>
+        <span>{theme === "light" ? "Dark mode" : "Light mode"}</span>
+      </button>
     </nav>
   );
 }
