@@ -6,8 +6,8 @@ function normalizeBanglishResult(value: string): string {
   return value
     .replace(/আপনাদে+ে?/g, "আপনাদের")
     .replace(/[ \t]+([,!?।])/g, "$1")
-    .replace(/([,!?।])(?=\\S)/g, "$1 ")
-    .replace(/[ \\t]{2,}/g, " ")
+    .replace(/([,!?।])(?=\S)/g, "$1 ")
+    .replace(/[ \t]{2,}/g, " ")
     .trim();
 }
 
