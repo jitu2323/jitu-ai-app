@@ -1,122 +1,135 @@
 import { rateLimit } from "../../../lib/limit";
 
-const MODEL = process.env.GEMINI_TTS_MODEL ?? "gemini-3.8-flash-tts";
+const PRIMARY_MODEL = process.env.GEMINI_TTS_MODEL ?? "gemini-3.8-flash-tts";
+const FALLBACK_MODEL = "gemini-3.8-flash-lite-tts";
 const VOICE = "Kore";
 const TIMEOUT_MS = 20_000;
-const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+const SAMPLE_RATE = 24_000;
 
 type AudioResult = { data: string; mimeType: string };
 
-function extractAudio(interaction: any): AudioResult | null {
-  // The REST API returns model output in steps[].content[]. The
-  // output_audio convenience property belongs to the SDK, not raw REST JSON.
-  const modelSteps = Array.isArray(interaction?.steps)
-    ? interaction.steps.filter((step: any) => step?.type === "model_output")
-    : [];
+function pcmToWavBase64(pcmBase64: string): AudioResult {
+  const pcm = Buffer.from(pcmBase64, "base64");
+  const channels = 1;
+  const bitsPerSample = 16;
+  const blockAlign = channels * (bitsPerSample / 8);
+  const byteRate = SAMPLE_RATE * blockAlign;
+  const header = Buffer.alloc(44);
 
-  for (const step of modelSteps) {
-    const content = Array.isArray(step?.content) ? step.content : [];
-    const audioBlock = content.find(
-      (item: any) => item?.type === "audio" && typeof item?.data === "string"
-    );
-    if (audioBlock?.data) {
-      return {
-        data: audioBlock.data,
-        mimeType:
-          typeof audioBlock.mime_type === "string"
-            ? audioBlock.mime_type
-            : "audio/wav",
-      };
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(SAMPLE_RATE, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcm.length, 40);
+
+  return {
+    data: Buffer.concat([header, pcm]).toString("base64"),
+    mimeType: "audio/wav",
+  };
+}
+
+function extractAudio(response: any): AudioResult | null {
+  const candidates = Array.isArray(response?.candidates) ? response.candidates : [];
+  for (const candidate of candidates) {
+    const parts = Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [];
+    for (const part of parts) {
+      const inlineData = part?.inlineData ?? part?.inline_data;
+      if (typeof inlineData?.data === "string" && inlineData.data.length > 0) {
+        // Gemini TTS returns 24 kHz, mono, 16-bit PCM. Wrap it in WAV so
+        // browser decodeAudioData can play it consistently.
+        return pcmToWavBase64(inlineData.data);
+      }
     }
   }
-
-  // Keep compatibility with older Interactions API responses and SDK-shaped
-  // responses in case Google returns the convenience field.
-  if (typeof interaction?.output_audio?.data === "string") {
-    return {
-      data: interaction.output_audio.data,
-      mimeType:
-        typeof interaction.output_audio.mime_type === "string"
-          ? interaction.output_audio.mime_type
-          : "audio/wav",
-    };
-  }
-
-  const legacyAudio = Array.isArray(interaction?.outputs)
-    ? interaction.outputs.find(
-        (item: any) => item?.type === "audio" && typeof item?.data === "string"
-      )
-    : null;
-  if (legacyAudio?.data) {
-    return {
-      data: legacyAudio.data,
-      mimeType:
-        typeof legacyAudio.mime_type === "string"
-          ? legacyAudio.mime_type
-          : "audio/wav",
-    };
-  }
-
   return null;
 }
 
-async function callGemini(apiKey: string, text: string) {
-  const body = JSON.stringify({
-    model: MODEL,
-    input: [{
-      type: "user_input",
-      content: [{
-        type: "text",
-        text,
-        annotations: [{
-          type: "speech_metadata",
-          style: "Speak clearly, naturally and conversationally. Use a calm, friendly Bangladeshi Bangla delivery when the transcript is Bangla.",
-        }],
-      }],
-    }],
-    response_format: { type: "audio" },
-    generation_config: {
-      speech_config: [{ voice: VOICE }],
-    },
-  });
+async function callGemini(apiKey: string, text: string): Promise<AudioResult> {
+  const models = [...new Set([PRIMARY_MODEL, FALLBACK_MODEL])];
+  let lastFailure: Error = new Error("TTS_UNAVAILABLE");
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let index = 0; index < models.length; index += 1) {
+    const model = models[index];
     let response: Response;
     try {
-      response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body,
-        cache: "no-store",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+      response = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/" +
+          encodeURIComponent(model) +
+          ":generateContent",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          body: JSON.stringify({
+            contents: [{
+              parts: [{
+                text: "Speak clearly, naturally and conversationally. Use a calm, friendly Bangladeshi Bangla delivery when the transcript is Bangla.\n\n" + text,
+              }],
+            }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: VOICE },
+                },
+              },
+            },
+          }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        }
+      );
     } catch (error) {
-      if (error instanceof Error && error.name === "TimeoutError") {
-        throw new Error("TTS_TIMEOUT");
-      }
-      throw new Error("TTS_UNAVAILABLE");
+      lastFailure = error instanceof Error && error.name === "TimeoutError"
+        ? new Error("TTS_TIMEOUT")
+        : new Error("TTS_UNAVAILABLE");
+      console.warn("Gemini TTS request failed; considering fallback", {
+        model,
+        fallbackAvailable: index < models.length - 1,
+        reason: lastFailure.message,
+      });
+      if (index < models.length - 1) continue;
+      throw lastFailure;
     }
 
-    if (response.ok) return response.json();
+    if (response.ok) {
+      const result = extractAudio(await response.json());
+      if (result) return result;
+      lastFailure = new Error("TTS_NO_AUDIO");
+      console.error("Gemini TTS response contained no inline audio", { model });
+      if (index < models.length - 1) continue;
+      throw lastFailure;
+    }
 
-    const detail = (await response.text()).slice(0, 500);
+    const detail = (await response.text()).slice(0, 400);
     console.error("Gemini TTS request failed", {
+      model,
       status: response.status,
-      attempt: attempt + 1,
+      fallbackAttempt: index > 0,
       detail,
     });
+    lastFailure = new Error(
+      response.status === 429 || response.status === 503
+        ? "TTS_BUSY"
+        : "TTS_UPSTREAM_ERROR"
+    );
 
-    if (attempt === 0 && RETRYABLE_STATUSES.has(response.status)) {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      continue;
-    }
-    throw new Error(response.status === 429 || response.status === 503 ? "TTS_BUSY" : "TTS_UPSTREAM_ERROR");
+    const retryable = [400, 404, 429, 500, 502, 503, 504].includes(response.status);
+    if (index < models.length - 1 && retryable) continue;
+    throw lastFailure;
   }
 
-  throw new Error("TTS_UNAVAILABLE");
+  throw lastFailure;
 }
 
 export async function POST(request: Request) {
@@ -145,34 +158,17 @@ export async function POST(request: Request) {
   }
 
   try {
-    const interaction = await callGemini(apiKey, text);
-    const audio = extractAudio(interaction);
-    if (!audio) {
-      // Log only structural metadata. Never log the spoken text or audio bytes.
-      console.error("Gemini TTS response did not include an audio content block", {
-        status: interaction?.status,
-        stepTypes: Array.isArray(interaction?.steps)
-          ? interaction.steps.map((step: any) => step?.type)
-          : [],
-        contentTypes: Array.isArray(interaction?.steps)
-          ? interaction.steps.flatMap((step: any) =>
-              Array.isArray(step?.content)
-                ? step.content.map((item: any) => item?.type)
-                : []
-            )
-          : [],
-      });
-      return Response.json({ error: "Voice service returned no audio. Please try again." }, { status: 502 });
-    }
-    return Response.json({ audio: audio.data, mimeType: audio.mimeType });
+    const audio = await callGemini(apiKey, text);
+    return Response.json(audio);
   } catch (error) {
-    if (error instanceof Error && error.message === "TTS_TIMEOUT") {
+    const code = error instanceof Error ? error.message : "TTS_UNAVAILABLE";
+    if (code === "TTS_TIMEOUT") {
       return Response.json({ error: "Voice generation took too long. Please try again." }, { status: 504 });
     }
-    if (error instanceof Error && error.message === "TTS_BUSY") {
+    if (code === "TTS_BUSY") {
       return Response.json({ error: "Voice service is busy. Please try again in a moment." }, { status: 503 });
     }
-    console.error("Gemini TTS failed", error);
+    console.error("Gemini TTS failed", { code });
     return Response.json({ error: "Voice service is temporarily unavailable." }, { status: 502 });
   }
 }
