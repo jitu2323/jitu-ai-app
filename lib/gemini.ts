@@ -13,8 +13,12 @@ const REQUEST_TIMEOUT_MS = 18_000;
 const TRANSIENT_STATUSES = new Set([429, 500, 502, 503, 504]);
 
 /**
- * Use the configured primary model, then one stable fallback when Gemini is
- * overloaded, unavailable, or times out. Never expose API keys to the client.
+ * Use the configured primary model, then a genuinely separate stable fallback
+ * when Gemini is overloaded, unavailable, or times out. Never expose API keys
+ * to the client.
+ *
+ * gemini-3.7-flash is intentionally not the default fallback: Google routes
+ * requests for it to gemini-3.8-flash, so it does not provide model diversity.
  */
 export async function generateGeminiContent({
   apiKey,
@@ -22,7 +26,8 @@ export async function generateGeminiContent({
   systemInstruction,
 }: GenerateOptions): Promise<any> {
   const primary = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-  const fallback = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.7-flash";
+  const fallback =
+    process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash-lite";
   const models = [...new Set([primary, fallback])];
   let lastError: Error = new Error("AI_UNAVAILABLE");
 
@@ -60,20 +65,22 @@ export async function generateGeminiContent({
         detail,
       });
 
-      if (index === 0 && TRANSIENT_STATUSES.has(response.status)) {
+      if (TRANSIENT_STATUSES.has(response.status)) {
         lastError = new Error(
-          response.status === 429 || response.status === 503
-            ? "AI_BUSY"
-            : "AI_UNAVAILABLE"
+          response.status === 429 ? "AI_BUSY" : "AI_UNAVAILABLE"
         );
-        continue;
+        if (index < models.length - 1) {
+          console.warn("Gemini model unavailable; trying next fallback", {
+            failedModel: model,
+            nextModel: models[index + 1],
+            status: response.status,
+          });
+          continue;
+        }
+        throw lastError;
       }
 
-      throw new Error(
-        response.status === 429 || response.status === 503
-          ? "AI_BUSY"
-          : "AI_UPSTREAM_ERROR"
-      );
+      throw new Error("AI_UPSTREAM_ERROR");
     } catch (error) {
       lastError =
         error instanceof Error && error.name === "TimeoutError"
@@ -83,13 +90,15 @@ export async function generateGeminiContent({
             : new Error("AI_UNAVAILABLE");
 
       const canFallback =
-        index === 0 &&
+        index < models.length - 1 &&
         (lastError.message === "AI_TIMEOUT" ||
-          lastError.message === "AI_UNAVAILABLE");
+          lastError.message === "AI_UNAVAILABLE" ||
+          lastError.message === "AI_BUSY");
+
       if (canFallback) {
-        console.warn("Gemini primary model unavailable; trying fallback", {
-          primary: model,
-          fallback,
+        console.warn("Gemini model request failed; trying next fallback", {
+          failedModel: model,
+          nextModel: models[index + 1],
           reason: lastError.message,
         });
         continue;
