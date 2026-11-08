@@ -13,12 +13,8 @@ const REQUEST_TIMEOUT_MS = 18_000;
 const TRANSIENT_STATUSES = new Set([429, 500, 502, 503, 504]);
 
 /**
- * Use the configured primary model, then a genuinely separate stable fallback
- * when Gemini is overloaded, unavailable, or times out. Never expose API keys
- * to the client.
- *
- * gemini-3.7-flash is intentionally not the default fallback: Google routes
- * requests for it to gemini-3.8-flash, so it does not provide model diversity.
+ * Rotate across distinct model families when a model is throttled or unavailable.
+ * A per-model quota error must not prevent trying another eligible model.
  */
 export async function generateGeminiContent({
   apiKey,
@@ -26,9 +22,15 @@ export async function generateGeminiContent({
   systemInstruction,
 }: GenerateOptions): Promise<any> {
   const primary = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-  const fallback =
-    process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash-lite";
-  const models = [...new Set([primary, fallback])];
+  const configuredFallback = process.env.GEMINI_FALLBACK_MODEL;
+  const models = [
+    ...new Set([
+      primary,
+      configuredFallback,
+      "gemini-3.1-flash-lite",
+      "gemini-2.5-flash-lite",
+    ].filter((value): value is string => Boolean(value))),
+  ];
   let lastError: Error = new Error("AI_UNAVAILABLE");
 
   for (let index = 0; index < models.length; index += 1) {
@@ -53,11 +55,9 @@ export async function generateGeminiContent({
         }
       );
 
-      if (response.ok) {
-        return await response.json();
-      }
+      if (response.ok) return await response.json();
 
-      const detail = (await response.text()).slice(0, 700);
+      const detail = (await response.text()).slice(0, 500);
       console.error("Gemini model request failed", {
         model,
         status: response.status,
@@ -78,6 +78,18 @@ export async function generateGeminiContent({
           continue;
         }
         throw lastError;
+      }
+
+      // A configured model may have been retired or may not be enabled for
+      // this API project. Skip it and try the next known candidate.
+      if ((response.status === 400 || response.status === 404) && index < models.length - 1) {
+        lastError = new Error("AI_UNAVAILABLE");
+        console.warn("Gemini model rejected; trying next fallback", {
+          failedModel: model,
+          nextModel: models[index + 1],
+          status: response.status,
+        });
+        continue;
       }
 
       throw new Error("AI_UPSTREAM_ERROR");
