@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { useSynced } from "../../lib/useSynced";
+import { useSynced } from "../lib/useSynced";
 
 type OrderStatus = "New" | "Confirmed" | "Shipped" | "Delivered" | "Cancelled";
 type Order = {
