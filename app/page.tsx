@@ -1,5 +1,6 @@
 import Link from "next/link";
 import DashboardLiveData from "./dashboard-live-data";
+import ModernFlowMark from "../components/brand/ModernFlowMark";
 
 const NAV_GROUPS = [
   {
@@ -43,12 +44,7 @@ export default function Home() {
     <main className="dashboard-shell">
       <aside className="dashboard-sidebar" aria-label="Dashboard sidebar">
         <Link href="/" className="dashboard-brand">
-          <span className="dashboard-brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 48 48" width="30" height="30" fill="none">
-              <path d="M8 26.5C8 17.4 14.6 10 23 10c5.2 0 8.7 2.6 11.4 6.2 2.2 2.9 4.1 6.1 6.6 8.2-2.7 7.6-8.7 13.6-16.7 13.6C15 38 8 33.3 8 26.5Z" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round"/>
-              <path d="M8.5 25.5c4.2-1.1 7.3-4.1 9.8-7.4 2.7-3.6 5.3-6.7 9.7-6.7 5.5 0 10.8 5.4 10.8 11.5 0 7.2-5.8 13.1-13 13.1-5.4 0-9.5-3.6-12.4-7.2" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" opacity=".68"/>
-            </svg>
-          </span>
+          <ModernFlowMark size={42} className="dashboard-brand-mark" />
           <span><strong>JITU AI</strong><small>BUSINESS WORKSPACE</small></span>
         </Link>
         <div className="sidebar-business">
@@ -88,8 +84,8 @@ export default function Home() {
           <section className="dashboard-welcome">
             <div className="welcome-copy">
               <span className="dashboard-eyebrow"><span className="welcome-live-dot" /> YOUR BUSINESS OVERVIEW</span>
-              <h1>Good work starts<br /><span>with a clear view.</span></h1>
-              <p>One workspace to organise your business, work smarter with AI and stay close to what matters.</p>
+              <h1>Run your business<br /><span>with greater clarity.</span></h1>
+              <p>A connected workspace for decisions, customer conversations and the daily work that moves your business forward.</p>
               <div className="welcome-actions">
                 <Link href="/chat" className="dashboard-primary-button"><span>✳</span> Start with JITU AI <span className="button-arrow">↗</span></Link>
                 <Link href="/shop" className="dashboard-secondary-button">Set up your business</Link>
