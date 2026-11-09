@@ -262,7 +262,7 @@ export default function Chat() {
     <main className="jitu-chat-shell mx-auto flex min-h-screen max-w-4xl flex-col gap-5 p-4 md:p-7">
       <header className="chat-workspace-header">
         <div className="chat-brand-lockup"><ModernFlowMark size={42} /><span><strong>JITU AI</strong><small>BUSINESS INTELLIGENCE</small></span></div>
-        <div className="chat-engine-pill"><span className="chat-engine-glyph" aria-hidden="true">✳</span><span><small>ACTIVE ENGINE</small><strong>Gemini</strong></span><i /></div>
+        <div className="chat-engine-pill"><span className="chat-engine-glyph" aria-hidden="true">✳</span><span><small>AI PROVIDER</small><strong>Gemini</strong></span></div>
       </header>
       <section className="chat-intro-panel">
         <span className="chat-intro-kicker">YOUR BUSINESS CO-PILOT</span>
