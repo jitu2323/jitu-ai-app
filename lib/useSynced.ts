@@ -17,13 +17,17 @@ function readLocal<T>(key: string): T[] {
   }
 }
 
-function writeLocal<T>(key: string, list: T[]) {
+function writeLocal<T>(key: string, list: T[]): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(list));
+    return true;
   } catch {
     // Storage may be blocked or full.
+    return false;
   }
 }
+
+export type SyncSaveResult = { localSaved: boolean; cloudSynced: boolean };
 
 function strip<T extends WithId>(item: T): Record<string, unknown> {
   const copy: Record<string, unknown> = { ...item };
@@ -56,7 +60,7 @@ export function useSynced<T extends WithId>(kind: string, localKey: string) {
     (next: T[]) => {
       ref.current = next;
       setItems(next);
-      if (storageKey) writeLocal(storageKey, next);
+      return storageKey ? writeLocal(storageKey, next) : false;
     },
     [storageKey]
   );
@@ -116,40 +120,42 @@ export function useSynced<T extends WithId>(kind: string, localKey: string) {
   );
 
   const add = useCallback(
-    async (item: T) => {
+    async (item: T): Promise<SyncSaveResult> => {
       if (!storageKey) {
         setStatus("Please wait until your account is ready.");
-        return;
+        return { localSaved: false, cloudSynced: false };
       }
-      commit([{ ...item, pending: true }, ...ref.current]);
-      const ok = await cloudPut(kind, item.id, strip(item));
-      if (ok) {
+      const localSaved = commit([{ ...item, pending: true }, ...ref.current]);
+      const cloudSynced = await cloudPut(kind, item.id, strip(item));
+      if (cloudSynced) {
         clearPending(item.id);
         setStatus("Synced");
       } else {
         setStatus("Saved on this device. It will sync when the cloud is reachable.");
       }
+      return { localSaved, cloudSynced };
     },
     [kind, storageKey, commit, clearPending]
   );
 
   const update = useCallback(
-    async (id: string, patch: Partial<T>) => {
+    async (id: string, patch: Partial<T>): Promise<SyncSaveResult> => {
       if (!storageKey) {
         setStatus("Please wait until your account is ready.");
-        return;
+        return { localSaved: false, cloudSynced: false };
       }
       const current = ref.current.find((item) => item.id === id);
-      if (!current) return;
+      if (!current) return { localSaved: false, cloudSynced: false };
       const updated = { ...current, ...patch, pending: true } as T;
-      commit(ref.current.map((item) => (item.id === id ? updated : item)));
-      const ok = await cloudPut(kind, id, strip(updated));
-      if (ok) {
+      const localSaved = commit(ref.current.map((item) => (item.id === id ? updated : item)));
+      const cloudSynced = await cloudPut(kind, id, strip(updated));
+      if (cloudSynced) {
         clearPending(id);
         setStatus("Synced");
       } else {
         setStatus("Saved on this device. It will sync when the cloud is reachable.");
       }
+      return { localSaved, cloudSynced };
     },
     [kind, storageKey, commit, clearPending]
   );
