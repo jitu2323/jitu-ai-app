@@ -66,15 +66,32 @@ export async function generateGeminiContent({
       if (response.ok) return (await response.json()) as GeminiResponse;
 
       const detail = (await response.text()).slice(0, 500);
+      let providerMessage = "";
+      let providerStatus = "";
+      try {
+        const parsed = JSON.parse(detail);
+        providerMessage = String(parsed?.error?.message ?? "");
+        providerStatus = String(parsed?.error?.status ?? "");
+      } catch {
+        providerMessage = detail;
+      }
+      const quotaExceeded =
+        response.status === 429 &&
+        (providerStatus === "RESOURCE_EXHAUSTED" ||
+          /quota|limit[^.]*exceeded|resource_exhausted/i.test(providerMessage));
+
       console.error("Gemini model request failed", {
         model,
         status: response.status,
         fallbackAttempt: index > 0,
-        detail,
+        providerStatus,
+        quotaExceeded,
       });
 
       if (TRANSIENT_STATUSES.has(response.status)) {
-        lastError = new Error(response.status === 429 ? "AI_BUSY" : "AI_UNAVAILABLE");
+        lastError = new Error(
+          quotaExceeded ? "AI_QUOTA_EXHAUSTED" : response.status === 429 ? "AI_BUSY" : "AI_UNAVAILABLE"
+        );
         if (index < models.length - 1) {
           console.warn("Gemini model unavailable; trying next fallback", {
             failedModel: model,
@@ -109,7 +126,8 @@ export async function generateGeminiContent({
         index < models.length - 1 &&
         (lastError.message === "AI_TIMEOUT" ||
           lastError.message === "AI_UNAVAILABLE" ||
-          lastError.message === "AI_BUSY");
+          lastError.message === "AI_BUSY" ||
+          lastError.message === "AI_QUOTA_EXHAUSTED");
 
       if (canFallback) {
         console.warn("Gemini model request failed; trying next fallback", {
