@@ -36,12 +36,12 @@ export default function Nav() {
         type="button"
         className="theme-toggle"
         onClick={toggleTheme}
-        aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
+        aria-label={theme === "light" ? "Switch to Midnight Graphite theme" : "Switch to Clear Ledger theme"}
         aria-pressed={theme === "dark"}
         title={theme === "light" ? "Switch to Midnight Graphite theme" : "Switch to Clear Ledger theme"}
       >
         <span key={theme} className="theme-toggle-icon" aria-hidden="true">{theme === "light" ? "☾" : "☀"}</span>
-        <span>{theme === "light" ? "Dark mode" : "Light mode"}</span>
+        <span className="theme-toggle-label">{theme === "light" ? "Midnight Graphite" : "Clear Ledger"}</span>
       </button>
     </nav>
   );

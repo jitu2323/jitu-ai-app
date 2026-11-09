@@ -7,8 +7,8 @@ export default function BusinessCoreVisual({ language = "en" }: { language?: "en
   function tiltCore(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType !== "mouse") return;
     const rect = event.currentTarget.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width - 0.5) * 6;
-    const y = ((event.clientY - rect.top) / rect.height - 0.5) * 6;
+    const x = ((event.clientX - rect.left) / rect.width - 0.5) * 12;
+    const y = ((event.clientY - rect.top) / rect.height - 0.5) * 12;
     event.currentTarget.style.setProperty("--core-pointer-x", `${x.toFixed(2)}deg`);
     event.currentTarget.style.setProperty("--core-pointer-y", `${y.toFixed(2)}deg`);
   }
