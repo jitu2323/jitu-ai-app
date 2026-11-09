@@ -175,17 +175,21 @@ This is a target model, not an instruction to create every table immediately. In
 ### Release 1 — Daily retail operations (first usable slice present)
 - The /retail workspace includes POS, inventory/product management, orders, customers, basic accounts, and a Business Brain entry point.
 - The workspace stores its business payload as a per-user retail_workspace record in the existing JSONB records table. It is not yet a normalized relational retail schema.
-- Product deletion includes safeguards against deleting products with sales/order history.
+- Product deletion includes safeguards against deleting products with sales/order or stock-movement history.
+- Stock movement history now records opening stock, POS sales, order reservations, cancelled-order returns and restocks in the workspace payload. It starts with the feature rollout; earlier stock changes are not reconstructed.
+- Delivery orders distinguish unpaid, partial and paid balances. Unpaid deliveries create customer dues rather than collected income; a payment record reduces the due only after human approval. The flow records bookkeeping and does not transfer funds.
 - The main dashboard uses the user's existing Orders and Ledger records for its business metrics.
 - Shared staff roles, multi-branch inventory, normalized purchasing, formal double-entry accounting, refunds, and real payment transfers are not complete.
 
 ### Release 2 — Business intelligence (partially implemented)
 - Dashboard metrics are grounded in the user's existing records.
-- The Retail Business Brain endpoint reads the selected user's retail_workspace data and is designed for scoped business questions.
-- Continue validating calculations and data coverage before treating the Business Brain as a complete analytics system.
+- The Retail Business Brain endpoint reads only the authenticated user's selected retail_workspace record and computes sales, balances, dues, low-stock counts and approved bookkeeping totals server-side across the full stored arrays.
+- Gemini receives bounded product, order, movement and bookkeeping samples for context; it is instructed not to total samples or treat bookkeeping entries as confirmed transfers. Customer names and phone numbers are omitted.
+- Date-period sales use order creation dates because the current workspace does not store delivery timestamps. Interactive answers still need end-to-end verification with a signed-in test account.
 
 ### Release 3 — Controlled actions (partial)
 - POS, order, inventory and moderation actions have explicit user confirmation points.
+- Order payment records wait for human approval before changing the saved payment balance; approval does not send funds.
 - A complete centralized approval inbox, role-aware approval policy and comprehensive audit history are not yet implemented.
 
 ### Release 4 — Integrations and expansion (partial)
@@ -209,6 +213,7 @@ Present in main:
 - AI chat, Post Studio, customer reply assistant, writing/translation, camera/vision tools and scanner/phone utilities.
 - Ledger, Orders, Shop profile and the Retail workspace at /retail.
 - Retail workspace: POS, product/inventory management, customers, orders, basic accounts and Business Brain entry point.
+- Retail improvements merged in PR #47 (order payment accounting), #48 (workspace-local stock movement log) and #49 (server-computed Business Brain summaries). Each merged commit's Vercel production status succeeded; no Supabase schema/data change was made.
 - Facebook integration setup at /integrations and Page Moderator inbox at /moderator.
 - Email/password login and signup, password reset flow, OAuth start/session routes and OAuth callback.
 - PWA shell, light/dark theme and responsive dashboard.
@@ -217,14 +222,14 @@ Still incomplete:
 - Organization/business/branch membership and role-based access.
 - General plugin registry and plugin settings/permission management.
 - Full historical Messenger inbox and fully reviewed Meta production permissions.
-- Normalized relational inventory, purchasing, sales, payment and accounting domains.
+- Normalized relational inventory, purchasing, sales, payment and accounting domains. The new stock movement log still lives in the JSONB workspace record and is not an immutable relational audit ledger.
 - Centralized approval center and comprehensive audit log.
 - Employee/HR and multi-branch administration.
 
 ### Current AI and business-data architecture
 - Gemini calls run server-side.
 - The dashboard derives metrics from the signed-in user's existing Orders and Ledger records.
-- The Retail Business Brain route retrieves the selected user's retail_workspace record; it is not an unrestricted database or SQL agent.
+- The Retail Business Brain route retrieves the selected user's retail_workspace record, computes full-array summary totals server-side, and sends only bounded samples for context; it is not an unrestricted database or SQL agent.
 - Retail workspace data is currently persisted as JSON in the generic records table, not in a full normalized retail schema.
 - Continue to require human approval for customer-facing, financial, destructive and other sensitive actions.
 
@@ -268,8 +273,8 @@ Still incomplete:
 4. Build a real plugin registry only after defining plugin identity, per-user settings, permission scopes, server-side enforcement and audit behavior. Do not ship decorative enable/disable toggles.
 5. Continue the multi-business foundation only after testing the proposal against the restored migration history in an isolated PostgreSQL environment.
 6. Decide the safe treatment of the two legacy records rows with NULL user_id; preserve them until ownership is explicitly confirmed.
-7. Evolve retail JSON records into normalized relational data in small, reversible slices, beginning with product → stock movement → sale → payment.
-8. Add Business Brain capabilities only when they can retrieve correctly scoped data and return server-computed figures.
+7. The product → stock movement → sale → payment bookkeeping slice now exists inside JSONB. Normalize it only after validating the proposed schema and rollback plan in isolated PostgreSQL; keep production data and migration history untouched.
+8. Verify Business Brain calculations with a synthetic or dedicated test workspace and a signed-in end-to-end account before expanding question coverage or enabling actions.
 
 ## 10. Non-negotiable change controls
 
