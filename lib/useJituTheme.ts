@@ -15,6 +15,7 @@ export function useJituTheme() {
       const savedTheme = window.localStorage.getItem(themeStorageKey);
       const nextTheme: JituTheme = savedTheme === "dark" ? "dark" : "light";
       document.documentElement.dataset.theme = nextTheme;
+      document.documentElement.dataset.themeTemplate = nextTheme === "dark" ? "midnight-graphite" : "clear-ledger";
       setTheme(nextTheme);
     }
 
@@ -30,10 +31,16 @@ export function useJituTheme() {
 
   const toggleTheme = useCallback(() => {
     const nextTheme: JituTheme = theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = nextTheme;
+    const root = document.documentElement;
+    root.dataset.themeTransition = "true";
+    root.dataset.theme = nextTheme;
+    root.dataset.themeTemplate = nextTheme === "dark" ? "midnight-graphite" : "clear-ledger";
     window.localStorage.setItem(themeStorageKey, nextTheme);
     setTheme(nextTheme);
     window.dispatchEvent(new Event(themeChangeEvent));
+    window.setTimeout(() => {
+      delete root.dataset.themeTransition;
+    }, 480);
   }, [theme]);
 
   return { theme, toggleTheme };
