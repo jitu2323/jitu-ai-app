@@ -46,10 +46,22 @@ export default function Login() {
           <h1>One intelligent workspace.<br /><em>More room to grow.</em></h1>
           <p>Bring customer conversations, daily operations and business decisions into one clear place—with AI that supports your work.</p>
         </div>
-        <div className="auth-showcase-orbit" aria-hidden="true">
-          <span className="auth-orbit auth-orbit-a" /><span className="auth-orbit auth-orbit-b" />
-          <span className="auth-orbit-core"><ModernFlowMark size={82} /></span>
-          <span className="auth-orbit-glint" />
+        <div className="login-intelligence-visual" aria-label="JITU AI business capabilities">
+          <div className="login-intelligence-grid" aria-hidden="true" />
+          <div className="login-intelligence-orbit login-orbit-one" aria-hidden="true" />
+          <div className="login-intelligence-orbit login-orbit-two" aria-hidden="true" />
+          <div className="login-core-aura" aria-hidden="true" />
+          <div className="login-core-tile"><ModernFlowMark size={76} /><span>JITU AI CORE</span></div>
+          <div className="login-capability-card capability-customer">
+            <span className="capability-icon">✳</span><span><strong>Customer intelligence</strong><small>Replies · Follow-ups · Support</small></span><i />
+          </div>
+          <div className="login-capability-card capability-sales">
+            <span className="capability-icon">↗</span><span><strong>Sales & growth</strong><small>Insights · Offers · Decisions</small></span><i />
+          </div>
+          <div className="login-capability-card capability-operations">
+            <span className="capability-icon">▤</span><span><strong>Daily operations</strong><small>Orders · Ledger · Planning</small></span><i />
+          </div>
+          <div className="login-intelligence-caption"><span className="login-caption-pulse" /> ONE AI. EVERYDAY BUSINESS WORK.</div>
         </div>
         <div className="auth-showcase-foot"><span>BUILT FOR THE WAY BUSINESS WORKS</span><span>01 — JITU AI</span></div>
       </section>
