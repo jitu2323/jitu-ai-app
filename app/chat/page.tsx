@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { useEffect, useRef, useState } from "react";
+import ModernFlowMark from "../../components/brand/ModernFlowMark";
 
 type Message = { role: "user" | "model"; text: string };
 
@@ -258,13 +259,16 @@ export default function Chat() {
   const checkStyle = { accentColor: "#f59e0b" };
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-4 p-4">
-      <header className="text-center">
-        <h1 className="text-3xl font-bold">JITU AI</h1>
-        <p className="text-sm text-gray-500">
-          Your AI assistant for small business
-        </p>
+    <main className="jitu-chat-shell mx-auto flex min-h-screen max-w-4xl flex-col gap-5 p-4 md:p-7">
+      <header className="chat-workspace-header">
+        <div className="chat-brand-lockup"><ModernFlowMark size={42} /><span><strong>JITU AI</strong><small>BUSINESS INTELLIGENCE</small></span></div>
+        <div className="chat-engine-pill"><span className="chat-engine-glyph" aria-hidden="true">✳</span><span><small>ACTIVE ENGINE</small><strong>Gemini</strong></span><i /></div>
       </header>
+      <section className="chat-intro-panel">
+        <span className="chat-intro-kicker">YOUR BUSINESS CO-PILOT</span>
+        <h1>What can we move forward today?</h1>
+        <p>Ask a question, work through a business problem or prepare something important. JITU AI will help you take the next clear step.</p>
+      </section>
 
       <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
         <label className="flex items-center gap-2">
@@ -327,9 +331,9 @@ export default function Chat() {
         {messages.map((m, i) => (
           <div
             key={i}
-            className={m.role === "user" ? "max-w-[85%] self-end" : "max-w-[85%] self-start"}
+            className={m.role === "user" ? "chat-message chat-message-user max-w-[85%] self-end" : "chat-message chat-message-ai max-w-[85%] self-start"}
           >
-            <div className={m.role === "user" ? "whitespace-pre-wrap rounded-2xl bg-blue-600 px-4 py-2 text-white" : "whitespace-pre-wrap rounded-2xl bg-gray-200 px-4 py-2 text-black"}>
+            <div className={m.role === "user" ? "chat-message-bubble chat-message-bubble-user whitespace-pre-wrap rounded-2xl px-4 py-3" : "chat-message-bubble chat-message-bubble-ai whitespace-pre-wrap rounded-2xl px-4 py-3"}>
               {m.text}
             </div>
             {m.role === "model" && (
@@ -339,7 +343,13 @@ export default function Chat() {
             )}
           </div>
         ))}
-        {loading && <p className="text-gray-400">Thinking...</p>}
+        {loading && (
+          <div className="chat-thinking-card" role="status" aria-live="polite">
+            <span className="chat-thinking-mark"><ModernFlowMark size={28} /></span>
+            <span className="chat-thinking-copy"><strong>JITU is working on it</strong><small>Understanding your request and preparing a useful response</small></span>
+            <span className="chat-thinking-indicator"><i /><i /><i /></span>
+          </div>
+        )}
         {listening && (
           <p className="text-center text-sm text-gray-400">
             Listening... speak now
