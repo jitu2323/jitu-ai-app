@@ -82,9 +82,15 @@ export async function POST(request: Request) {
         { status: 504 }
       );
     }
+    if (code === "AI_QUOTA_EXHAUSTED") {
+      return Response.json(
+        { error: "The Gemini API quota for this model is exhausted. Try again after the quota resets or adjust the API project's quota and billing." },
+        { status: 429 }
+      );
+    }
     if (code === "AI_BUSY") {
       return Response.json(
-        { error: "AI is busy right now. Please try again in a moment." },
+        { error: "AI is temporarily busy. Please try again in a moment." },
         { status: 503 }
       );
     }
