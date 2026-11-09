@@ -1,6 +1,7 @@
 import Link from "next/link";
 import DashboardLiveData from "./dashboard-live-data";
 import ModernFlowMark from "../components/brand/ModernFlowMark";
+import BusinessCoreVisual from "../components/dashboard/BusinessCoreVisual";
 
 const NAV_GROUPS = [
   {
@@ -114,22 +115,7 @@ export default function Home() {
                 <Link href="/shop" className="dashboard-secondary-button">Set up your business</Link>
               </div>
             </div>
-            <div className="welcome-visual" aria-label="JITU AI Modern Flow identity">
-              <style>{`
-                .flow-mark { width: min(78%, 220px); height: auto; overflow: visible; }
-                .flow-mark path { stroke-dasharray: 1; stroke-dashoffset: 0; animation: flow-breathe 5.8s ease-in-out infinite; transform-origin: center; }
-                .flow-mark path:nth-child(2) { animation-delay: -.9s; }
-                .flow-mark path:nth-child(3) { animation-delay: -1.8s; }
-                @keyframes flow-breathe { 0%,100% { opacity:.72; transform:translateY(0) scale(.985); } 50% { opacity:1; transform:translateY(-4px) scale(1.015); } }
-                @media (prefers-reduced-motion: reduce) { .flow-mark path { animation:none !important; } }
-              `}</style>
-              <svg className="flow-mark" viewBox="0 0 240 220" role="img" aria-label="Abstract flowing loop symbol" fill="none">
-                <path d="M35 117c0-43 31-78 72-78 26 0 44 13 58 34 11 17 21 35 40 47-13 39-43 65-82 65-47 0-88-29-88-68Z" stroke="#65717D" strokeWidth="13" strokeLinecap="round" strokeLinejoin="round"/>
-                <path d="M35 115c21-5 38-20 52-39 17-22 34-42 61-42 34 0 61 29 61 64 0 40-30 71-69 71-29 0-49-17-66-38" stroke="#AAB3BC" strokeWidth="13" strokeLinecap="round" strokeLinejoin="round"/>
-                <path d="M58 157c17 18 39 28 63 28 39 0 72-27 84-64" stroke="#87939F" strokeWidth="9" strokeLinecap="round" opacity=".78"/>
-              </svg>
-              <div className="visual-caption"><span className="visual-caption-dot" /> READY WHEN YOU ARE</div>
-            </div>
+            <BusinessCoreVisual />
             <div className="welcome-index"><span>JITU AI</span><span>01 / WORKSPACE</span></div>
           </section>
 
