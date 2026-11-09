@@ -151,7 +151,6 @@ export async function POST(request: Request) {
       pendingApprovalCount: pendingEntries.length,
       pendingApprovalAmount: pendingEntries.reduce((sum, entry) => sum + Math.max(0, finiteAmount(entry.amount)), 0),
       recentEntries: recentEntries.map((entry) => ({
-        title: safeText(entry.title, 100),
         type: safeText(entry.type, 16),
         amount: finiteAmount(entry.amount),
         status: safeText(entry.status, 16),
