@@ -40,6 +40,7 @@ export async function generateGeminiContent({
     ].filter((value): value is string => Boolean(value))),
   ];
   let lastError: Error = new Error("AI_UNAVAILABLE");
+  let quotaExceededDuringFallback = false;
 
   for (let index = 0; index < models.length; index += 1) {
     const model = models[index];
@@ -89,6 +90,7 @@ export async function generateGeminiContent({
       });
 
       if (TRANSIENT_STATUSES.has(response.status)) {
+        quotaExceededDuringFallback ||= quotaExceeded;
         lastError = new Error(
           quotaExceeded ? "AI_QUOTA_EXHAUSTED" : response.status === 429 ? "AI_BUSY" : "AI_UNAVAILABLE"
         );
@@ -141,5 +143,11 @@ export async function generateGeminiContent({
     }
   }
 
+  if (
+    quotaExceededDuringFallback &&
+    ["AI_UNAVAILABLE", "AI_BUSY", "AI_QUOTA_EXHAUSTED"].includes(lastError.message)
+  ) {
+    throw new Error("AI_QUOTA_EXHAUSTED");
+  }
   throw lastError;
 }
