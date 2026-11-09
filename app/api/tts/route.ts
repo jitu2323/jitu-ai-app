@@ -122,7 +122,9 @@ function extractAudio(response: InteractionResponse): AudioResult | null {
   // Compatibility for Gemini generateContent-shaped responses.
   for (const candidate of response.candidates ?? []) {
     for (const part of candidate.content?.parts ?? []) {
-      const inline = part.inlineData ?? part.inline_data;
+      const inline = (part.inlineData ?? part.inline_data) as
+        | { data?: unknown; mimeType?: unknown; mime_type?: unknown }
+        | undefined;
       if (typeof inline?.data === "string" && inline.data.length > 0) {
         const mimeType = typeof inline.mimeType === "string"
           ? inline.mimeType
