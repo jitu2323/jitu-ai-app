@@ -1487,3 +1487,80 @@ html[data-theme-transition="true"] .chat-intro-panel {
   html[data-theme-transition="true"] .chat-intro-panel { transition:none !important; }
   .dashboard-welcome { animation:none !important; }
 }
+
+/* Make JITU's business intelligence feel present on the first visit. */
+body:has(.auth-layout) > nav { justify-content:space-between !important; }
+body:has(.auth-layout) > nav a:not(.nav-brand) { display:none !important; }
+body:has(.auth-layout) > nav a.nav-brand { margin-right:auto; }
+.theme-toggle-label { max-width:148px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:720px) { .theme-toggle-label { max-width:116px; font-size:.68rem; } }
+
+.auth-showcase { isolation:isolate; }
+.auth-showcase::before {
+  content:""; position:absolute; inset:0; z-index:0; border-radius:inherit; pointer-events:none;
+  background:radial-gradient(ellipse at 84% 14%,rgba(115,145,179,.2),transparent 42%),radial-gradient(ellipse at 10% 88%,rgba(168,190,215,.18),transparent 44%);
+  animation:auth-ambient-drift 10s ease-in-out infinite alternate;
+}
+.auth-showcase::after {
+  content:""; position:absolute; top:-18%; bottom:-18%; left:-38%; z-index:1; width:28%; border-radius:50%;
+  pointer-events:none; opacity:0; transform:translateX(-140%) rotate(14deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.72),transparent);
+  animation:auth-surface-sweep 8.5s ease-in-out infinite;
+}
+html[data-theme="dark"] .auth-showcase::after { background:linear-gradient(90deg,transparent,rgba(199,215,234,.16),transparent); }
+.auth-showcase-brand { animation:auth-copy-arrive .65s .04s cubic-bezier(.2,.78,.25,1) both; }
+.auth-showcase-copy { animation:auth-copy-arrive .7s .14s cubic-bezier(.2,.78,.25,1) both; }
+.auth-showcase-foot { animation:auth-copy-arrive .65s .42s cubic-bezier(.2,.78,.25,1) both; }
+
+.login-intelligence-grid { z-index:0; animation:login-grid-drift 32s linear infinite; }
+.login-intelligence-visual::before,
+.login-intelligence-visual::after {
+  content:""; position:absolute; left:50%; top:49%; z-index:1; width:76%; height:31%;
+  border:1px solid rgba(91,116,146,.34); border-radius:50%; pointer-events:none;
+  box-shadow:0 0 22px rgba(123,155,192,.08),inset 0 0 20px rgba(123,155,192,.035);
+}
+.login-intelligence-visual::before { transform:translate(-50%,-50%) rotateX(68deg) rotateZ(-34deg); animation:login-signal-orbit 12s linear infinite; }
+.login-intelligence-visual::after { width:87%; height:41%; border-style:dashed; border-color:rgba(145,162,183,.42); transform:translate(-50%,-50%) rotateX(68deg) rotateZ(42deg); animation:login-signal-orbit-reverse 17s linear infinite; }
+.login-core-tile { animation:login-core-hover 6s ease-in-out infinite,login-core-light 4.8s ease-in-out infinite; }
+.login-capability-card i { animation:capability-status-pulse 2.8s ease-in-out infinite; }
+.capability-sales i { animation-delay:.65s; }
+.capability-operations i { animation-delay:1.3s; }
+
+.business-core-ring.ring-a { animation-duration:10s; }
+.business-core-ring.ring-b { animation-duration:13s; }
+.business-core-ring.ring-c { animation-duration:16s; }
+.business-core-visual::after {
+  content:""; position:absolute; z-index:1; width:88%; height:29%; border:1px solid rgba(102,129,162,.34);
+  border-radius:50%; pointer-events:none; transform:rotateX(67deg) rotateZ(-38deg);
+  animation:business-signal-orbit 11s linear infinite;
+}
+.business-core-node { animation:business-node-pulse 2.7s ease-in-out infinite; }
+.business-core-node.node-b { animation-delay:.85s; }
+.business-core-node.node-c { animation-delay:1.7s; }
+.dashboard-welcome::after {
+  content:""; position:absolute; top:-18%; bottom:-18%; left:-32%; z-index:1; width:24%; border-radius:50%;
+  pointer-events:none; opacity:0; transform:translateX(-140%) rotate(14deg);
+  background:linear-gradient(90deg,transparent,rgba(103,129,160,.14),rgba(255,255,255,.72),rgba(103,129,160,.12),transparent);
+  animation:dashboard-surface-sweep 9s ease-in-out infinite;
+}
+html[data-theme="dark"] .dashboard-welcome::after { background:linear-gradient(90deg,transparent,rgba(151,175,204,.08),rgba(198,213,231,.2),rgba(151,175,204,.08),transparent); }
+
+@keyframes auth-ambient-drift { from { opacity:.48; transform:translate3d(-1.2%,0,0) scale(.98); } to { opacity:.9; transform:translate3d(1.2%,-.5%,0) scale(1.02); } }
+@keyframes auth-surface-sweep { 0%,12% { opacity:0; transform:translateX(-140%) rotate(14deg); } 24% { opacity:.75; } 48%,100% { opacity:0; transform:translateX(650%) rotate(14deg); } }
+@keyframes auth-copy-arrive { from { opacity:0; transform:translateY(13px); } to { opacity:1; transform:translateY(0); } }
+@keyframes login-grid-drift { to { background-position:28px 28px; } }
+@keyframes login-signal-orbit { from { transform:translate(-50%,-50%) rotateX(68deg) rotateZ(-34deg); } to { transform:translate(-50%,-50%) rotateX(68deg) rotateZ(326deg); } }
+@keyframes login-signal-orbit-reverse { from { transform:translate(-50%,-50%) rotateX(68deg) rotateZ(42deg); } to { transform:translate(-50%,-50%) rotateX(68deg) rotateZ(-318deg); } }
+@keyframes login-core-light { 0%,100% { box-shadow:0 24px 55px rgba(58,83,117,.2),inset 0 2px 8px #fff,inset 0 -8px 18px rgba(113,145,181,.12); } 50% { box-shadow:0 30px 62px rgba(58,83,117,.25),0 0 36px rgba(115,145,179,.16),inset 0 2px 8px #fff,inset 0 -8px 18px rgba(113,145,181,.14); } }
+@keyframes capability-status-pulse { 0%,100% { box-shadow:0 0 0 4px rgba(131,181,154,.12); opacity:.72; } 50% { box-shadow:0 0 0 7px rgba(131,181,154,.17); opacity:1; } }
+@keyframes business-signal-orbit { from { transform:rotateX(67deg) rotateZ(-38deg); } to { transform:rotateX(67deg) rotateZ(322deg); } }
+@keyframes business-node-pulse { 0%,100% { scale:1; box-shadow:0 0 0 4px rgba(155,180,209,.1),0 0 15px rgba(105,143,190,.24); } 50% { scale:1.22; box-shadow:0 0 0 7px rgba(155,180,209,.17),0 0 23px rgba(105,143,190,.36); } }
+@keyframes dashboard-surface-sweep { 0%,14% { opacity:0; transform:translateX(-140%) rotate(14deg); } 28% { opacity:.72; } 50%,100% { opacity:0; transform:translateX(670%) rotate(14deg); } }
+
+@media (prefers-reduced-motion:reduce) {
+  .auth-showcase::before,.auth-showcase::after,.auth-showcase-brand,.auth-showcase-copy,.auth-showcase-foot,
+  .login-intelligence-grid,.login-intelligence-visual::before,.login-intelligence-visual::after,
+  .login-core-tile,.login-capability-card i,.business-core-ring,.business-core-visual::after,.business-core-node,
+  .dashboard-welcome::after { animation:none !important; }
+  .auth-showcase::before,.auth-showcase::after,.dashboard-welcome::after { opacity:0 !important; }
+}
