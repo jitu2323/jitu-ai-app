@@ -189,7 +189,7 @@ export default function RetailWorkspace() {
     const entries = status === "Delivered" ? [{ id: makeId("ACC"), title: "Order fulfilled " + current.id, type: "Income" as const, amount: current.total, status: "Approved" as const, createdAt: new Date().toISOString() }, ...workspace.entries] : workspace.entries;
     void persist({ ...workspace, products, customers, entries, orders: workspace.orders.map((order) => order.id === orderId ? { ...order, status } : order) });
   }
-  function removeProduct(productId: string) {
+  async function removeProduct(productId: string) {
     const product = workspace.products.find((item) => item.id === productId);
     if (!product) return;
     const hasHistory = workspace.orders.some((order) => order.lines.some((line) => line.productId === productId));
@@ -202,9 +202,18 @@ export default function RetailWorkspace() {
     if (!window.confirm(workspace.language === "bn"
       ? `“${product.name}” পণ্যটি মুছে ফেলবেন? এই কাজ ফিরিয়ে আনা যাবে না।`
       : `Delete “${product.name}”? This cannot be undone.`)) return;
-    void persist({ ...workspace, products: workspace.products.filter((item) => item.id !== productId) });
-    setCart((items) => items.filter((item) => item.productId !== productId));
-    notify(workspace.language === "bn" ? "পণ্য মুছে ফেলা হয়েছে" : "Product deleted");
+    try {
+      const saveResult = await persist({ ...workspace, products: workspace.products.filter((item) => item.id !== productId) });
+      if (!saveResult.localSaved && !saveResult.cloudSynced) {
+        throw new Error("The product deletion could not be saved.");
+      }
+      setCart((items) => items.filter((item) => item.productId !== productId));
+      notify(saveResult.cloudSynced
+        ? (workspace.language === "bn" ? "পণ্য মুছে ফেলা হয়েছে" : "Product deleted")
+        : (workspace.language === "bn" ? "পণ্যটি এই ডিভাইস থেকে মুছে গেছে; ক্লাউড সিঙ্ক অপেক্ষমাণ।" : "Product removed on this device; cloud sync is pending."));
+    } catch {
+      notify(workspace.language === "bn" ? "পণ্য মুছে ফেলা যায়নি। আবার চেষ্টা করুন।" : "Product could not be deleted. Please try again.");
+    }
   }
   function restockProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget); const quantity = Number(form.get("quantity"));
