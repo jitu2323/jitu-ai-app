@@ -167,7 +167,7 @@ export default function DashboardLiveData() {
               <span className="metric-period">LIVE DATA</span>
             </div>
             <p>{metric.label}</p>
-            <strong className="metric-value">{loading ? "…" : signedOut ? "—" : metric.value}</strong>
+            <strong className="metric-value">{loading ? <span className="dashboard-skeleton-value" aria-label="Loading business data" /> : signedOut ? "—" : metric.value}</strong>
             <small>{metric.note}</small>
           </article>
         ))}
@@ -190,7 +190,11 @@ export default function DashboardLiveData() {
           <span className="activity-live-label"><span /> ACCOUNT RECORDS</span>
         </div>
         {loading ? (
-          <div className="activity-empty"><strong>Loading activity…</strong></div>
+          <div className="activity-loading" role="status" aria-label="Loading recent activity">
+            <span className="activity-loading-row"><i /><span><b /><small /></span><em /></span>
+            <span className="activity-loading-row"><i /><span><b /><small /></span><em /></span>
+            <span className="activity-loading-row"><i /><span><b /><small /></span><em /></span>
+          </div>
         ) : signedOut ? (
           <div className="activity-empty">
             <span className="activity-empty-icon">⌑</span>

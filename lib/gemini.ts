@@ -4,6 +4,7 @@ type GeminiContent = {
 };
 
 type GeminiResponse = {
+  usedModel?: string;
   candidates?: Array<{
     content?: { parts?: Array<{ text?: string }> };
     finishReason?: string;
@@ -15,7 +16,53 @@ type GenerateOptions = {
   apiKey: string;
   contents: GeminiContent[];
   systemInstruction: string;
+  preferredModel?: string;
 };
+
+export type AvailableGeminiModel = {
+  id: string;
+  displayName: string;
+  description: string;
+};
+
+export function getConfiguredGeminiModelIds(): string[] {
+  return [...new Set([
+    process.env.GEMINI_MODEL || "gemini-3.8-flash",
+    process.env.GEMINI_FALLBACK_MODEL,
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+  ].filter((value): value is string => Boolean(value)))];
+}
+
+export function isConfiguredGeminiModel(model: string): boolean {
+  return getConfiguredGeminiModelIds().includes(model);
+}
+
+/** Discover only configured text-generation models exposed by this API key. */
+export async function listAvailableGeminiModels(apiKey: string): Promise<AvailableGeminiModel[]> {
+  const candidates = getConfiguredGeminiModelIds();
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100", {
+    method: "GET",
+    headers: { "x-goog-api-key": apiKey },
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) throw new Error("MODEL_DISCOVERY_FAILED");
+  const payload = await response.json() as {
+    models?: Array<{ name?: string; baseModelId?: string; displayName?: string; description?: string; supportedGenerationMethods?: string[] }>;
+  };
+  const supported = new Map<string, AvailableGeminiModel>();
+  for (const model of payload.models ?? []) {
+    const id = model.baseModelId || model.name?.split("/").pop() || "";
+    if (!id || !candidates.includes(id) || !model.supportedGenerationMethods?.includes("generateContent")) continue;
+    supported.set(id, {
+      id,
+      displayName: model.displayName || id.replace(/^gemini-/, "Gemini ").replace(/-/g, " "),
+      description: model.description || "Gemini text generation model",
+    });
+  }
+  return candidates.filter((id) => supported.has(id)).map((id) => supported.get(id)!);
+}
 
 const REQUEST_TIMEOUT_MS = 18_000;
 const TRANSIENT_STATUSES = new Set([429, 500, 502, 503, 504]);
@@ -28,16 +75,15 @@ export async function generateGeminiContent({
   apiKey,
   contents,
   systemInstruction,
+  preferredModel,
 }: GenerateOptions): Promise<GeminiResponse> {
   const primary = process.env.GEMINI_MODEL || "gemini-3.8-flash";
   const configuredFallback = process.env.GEMINI_FALLBACK_MODEL;
+  const configuredModels = getConfiguredGeminiModelIds();
+  const selected = preferredModel && configuredModels.includes(preferredModel) ? preferredModel : primary;
   const models = [
-    ...new Set([
-      primary,
-      configuredFallback,
-      "gemini-3.5-flash-lite",
-      "gemini-3.1-flash-lite",
-    ].filter((value): value is string => Boolean(value))),
+    ...new Set([selected, primary, configuredFallback, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+      .filter((value): value is string => Boolean(value))),
   ];
   let lastError: Error = new Error("AI_UNAVAILABLE");
   let quotaExceededDuringFallback = false;
@@ -64,7 +110,7 @@ export async function generateGeminiContent({
         }
       );
 
-      if (response.ok) return (await response.json()) as GeminiResponse;
+      if (response.ok) return { ...((await response.json()) as GeminiResponse), usedModel: model };
 
       const detail = (await response.text()).slice(0, 500);
       let providerMessage = "";

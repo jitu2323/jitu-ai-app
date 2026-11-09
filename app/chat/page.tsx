@@ -3,8 +3,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { useEffect, useRef, useState } from "react";
+import ModernFlowMark from "../../components/brand/ModernFlowMark";
 
 type Message = { role: "user" | "model"; text: string };
+type AiModel = { id: string; displayName: string; description: string };
 
 function toHistory(list: Message[]): Message[] {
   let recent = list
@@ -41,6 +43,10 @@ export default function Chat() {
   const [readAloud, setReadAloud] = useState(false);
   const [autoSend, setAutoSend] = useState(true);
   const [useGemini, setUseGemini] = useState(true);
+  const [availableModels, setAvailableModels] = useState<AiModel[]>([]);
+  const [selectedModel, setSelectedModel] = useState("");
+  const [actualModel, setActualModel] = useState("");
+  const [modelsLoading, setModelsLoading] = useState(true);
 
   const recRef = useRef<any>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -58,6 +64,35 @@ export default function Chat() {
   useEffect(() => {
     settingsRef.current = { lang, readAloud, autoSend, useGemini };
   }, [lang, readAloud, autoSend, useGemini]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/ai/models", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Model list unavailable");
+        return response.json();
+      })
+      .then((data) => {
+        if (cancelled || !Array.isArray(data.models)) return;
+        const rawModels = data.models as unknown[];
+        const models: AiModel[] = rawModels.filter((model: unknown): model is AiModel =>
+          Boolean(model && typeof model === "object" &&
+            typeof (model as AiModel).id === "string" &&
+            typeof (model as AiModel).displayName === "string")
+        );
+        setAvailableModels(models);
+        const initial = models.find((model) => model.id === data.defaultModel)?.id || models[0]?.id || "";
+        setSelectedModel(initial);
+        setActualModel(initial);
+      })
+      .catch(() => {
+        if (!cancelled) setAvailableModels([]);
+      })
+      .finally(() => {
+        if (!cancelled) setModelsLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.speechSynthesis) return;
@@ -180,13 +215,14 @@ export default function Chat() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: toHistory(next) }),
+        body: JSON.stringify({ messages: toHistory(next), model: selectedModel || undefined }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error ?? "Something went wrong.");
       } else {
         const reply = String(data.reply);
+        if (typeof data.model === "string") setActualModel(data.model);
         const after: Message[] = [...next, { role: "model", text: reply }];
         messagesRef.current = after;
         setMessages(after);
@@ -258,13 +294,30 @@ export default function Chat() {
   const checkStyle = { accentColor: "#f59e0b" };
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-4 p-4">
-      <header className="text-center">
-        <h1 className="text-3xl font-bold">JITU AI</h1>
-        <p className="text-sm text-gray-500">
-          Your AI assistant for small business
-        </p>
+    <main className="jitu-chat-shell mx-auto flex min-h-screen max-w-4xl flex-col gap-5 p-4 md:p-7">
+      <header className="chat-workspace-header">
+        <div className="chat-brand-lockup"><ModernFlowMark size={42} /><span><strong>JITU AI</strong><small>BUSINESS INTELLIGENCE</small></span></div>
+        <div className="chat-engine-pill" title="Models available to the connected Gemini API key">
+          <span key={selectedModel || "default"} className="chat-engine-glyph model-switch-icon" aria-hidden="true">{/lite/i.test(selectedModel) ? "✧" : /pro|argon/i.test(selectedModel) ? "◈" : "✳"}</span>
+          <label className="chat-model-select-wrap">
+            <small>AI MODEL</small>
+            <select className="chat-model-select" aria-label="Choose AI model" value={selectedModel}
+              disabled={modelsLoading || availableModels.length < 2 || loading}
+              onChange={(event) => { setSelectedModel(event.target.value); setActualModel(event.target.value); }}>
+              {modelsLoading && <option value="">Loading models…</option>}
+              {!modelsLoading && availableModels.length === 0 && <option value="">Gemini engine</option>}
+              {availableModels.map((model) => <option key={model.id} value={model.id}>{model.displayName}</option>)}
+            </select>
+            <span className="chat-model-caption">{modelsLoading ? "Checking available models" : availableModels.length > 1 ? "Switch model" : "One model configured"}</span>
+          </label>
+          <span className="chat-model-status" aria-hidden="true" />
+        </div>
       </header>
+      <section className="chat-intro-panel">
+        <span className="chat-intro-kicker">YOUR BUSINESS CO-PILOT</span>
+        <h1>What can we move forward today?</h1>
+        <p>Ask a question, work through a business problem or prepare something important. JITU AI will help you take the next clear step.</p>
+      </section>
 
       <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
         <label className="flex items-center gap-2">
@@ -327,9 +380,9 @@ export default function Chat() {
         {messages.map((m, i) => (
           <div
             key={i}
-            className={m.role === "user" ? "max-w-[85%] self-end" : "max-w-[85%] self-start"}
+            className={m.role === "user" ? "chat-message chat-message-user max-w-[85%] self-end" : "chat-message chat-message-ai max-w-[85%] self-start"}
           >
-            <div className={m.role === "user" ? "whitespace-pre-wrap rounded-2xl bg-blue-600 px-4 py-2 text-white" : "whitespace-pre-wrap rounded-2xl bg-gray-200 px-4 py-2 text-black"}>
+            <div className={m.role === "user" ? "chat-message-bubble chat-message-bubble-user whitespace-pre-wrap rounded-2xl px-4 py-3" : "chat-message-bubble chat-message-bubble-ai whitespace-pre-wrap rounded-2xl px-4 py-3"}>
               {m.text}
             </div>
             {m.role === "model" && (
@@ -339,7 +392,13 @@ export default function Chat() {
             )}
           </div>
         ))}
-        {loading && <p className="text-gray-400">Thinking...</p>}
+        {loading && (
+          <div className="chat-thinking-card" role="status" aria-live="polite">
+            <span className="chat-thinking-mark"><ModernFlowMark size={28} /></span>
+            <span className="chat-thinking-copy"><strong>JITU is working on it</strong><small>Understanding your request and preparing a useful response</small></span>
+            <span className="chat-thinking-indicator"><i /><i /><i /></span>
+          </div>
+        )}
         {listening && (
           <p className="text-center text-sm text-gray-400">
             Listening... speak now
@@ -379,10 +438,11 @@ export default function Chat() {
         </button>
       </div>
 
-      <p className="text-center text-xs text-gray-400">
-        Voice is sent to speech services to turn it into text and back into
-        sound. Do not say or type private customer information. AI replies are
-        drafts, so please check them.
+      <p className="chat-model-footnote" aria-live="polite">
+        {actualModel && availableModels.find((model) => model.id === actualModel)?.displayName
+          ? "Response engine: " + availableModels.find((model) => model.id === actualModel)?.displayName + " · "
+          : ""}
+        Voice is sent to speech services to turn it into text and back into sound. AI replies are drafts—review them before using.
       </p>
     </main>
   );

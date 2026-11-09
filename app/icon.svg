@@ -1,17 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
-  <title id="title">JITU AI — Human × Intelligence</title>
-  <defs>
-    <linearGradient id="base" x1="48" y1="24" x2="464" y2="488" gradientUnits="userSpaceOnUse"><stop stop-color="#17243a"/><stop offset=".55" stop-color="#0d1728"/><stop offset="1" stop-color="#080e1b"/></linearGradient>
-    <linearGradient id="metal" x1="120" y1="78" x2="390" y2="432" gradientUnits="userSpaceOnUse"><stop stop-color="#f8fbff"/><stop offset=".2" stop-color="#b9d8ff"/><stop offset=".42" stop-color="#5c8ed0"/><stop offset=".63" stop-color="#e5f1ff"/><stop offset=".82" stop-color="#719fdc"/><stop offset="1" stop-color="#315b96"/></linearGradient>
-    <linearGradient id="side" x1="190" y1="120" x2="360" y2="420" gradientUnits="userSpaceOnUse"><stop stop-color="#5b83b9"/><stop offset="1" stop-color="#152c4b"/></linearGradient>
-    <filter id="depth" x="-30%" y="-25%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="11"/><feOffset dx="0" dy="13"/><feComponentTransfer><feFuncA type="linear" slope=".42"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  </defs>
-  <rect x="12" y="12" width="488" height="488" rx="116" fill="url(#base)"/>
-  <rect x="13" y="13" width="486" height="486" rx="115" fill="none" stroke="#a8c9f2" stroke-opacity=".24" stroke-width="2"/>
-  <path d="M132 126h248v65H207v127c0 72-42 111-113 111-25 0-47-5-66-15l24-61c12 6 25 10 41 10 34 0 52-20 52-57V126z" transform="translate(16 18)" fill="url(#side)" opacity=".95"/>
-  <path d="M132 126h248v65H207v127c0 72-42 111-113 111-25 0-47-5-66-15l24-61c12 6 25 10 41 10 34 0 52-20 52-57V126z" fill="url(#metal)" filter="url(#depth)"/>
-  <path d="M132 126h248" stroke="#fff" stroke-opacity=".9" stroke-width="5" stroke-linecap="round"/>
-  <path d="M207 191v127c0 72-42 111-113 111" fill="none" stroke="#f5faff" stroke-opacity=".48" stroke-width="3"/>
-  <circle cx="402" cy="108" r="8" fill="#d7eaff"/><circle cx="402" cy="108" r="20" fill="none" stroke="#91b8e8" stroke-opacity=".32" stroke-width="2"/>
-  <path d="M83 405h60" stroke="#b9d8ff" stroke-opacity=".38" stroke-width="4" stroke-linecap="round"/>
+  <title id="title">JITU AI — Modern Flow</title>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M76 264c0-94 67-170 157-170 57 0 96 28 126 74 24 37 46 76 91 103-28 85-94 141-178 141-103 0-196-63-196-148Z" stroke="#65717D" stroke-width="30"/>
+    <path d="M76 260c46-11 82-43 113-85 37-48 74-91 133-91 74 0 132 63 132 139 0 87-65 154-149 154-63 0-106-37-143-82" stroke="#AAB3BC" stroke-width="30"/>
+    <path d="M126 351c37 39 84 61 136 61 84 0 156-58 182-138" stroke="#87939F" stroke-width="21" opacity=".8"/>
+  </g>
 </svg>
