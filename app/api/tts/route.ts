@@ -58,7 +58,12 @@ function pcmToWavBase64(pcmBase64: string, sampleRate: number): AudioResult {
 
 function normalizeAudio(data: string, mimeType: string): AudioResult {
   const normalizedMime = mimeType.toLowerCase();
-  if (normalizedMime.includes("wav")) {
+  const bytes = Buffer.from(data, "base64");
+  const isWav =
+    bytes.length >= 12 &&
+    bytes.toString("ascii", 0, 4) === "RIFF" &&
+    bytes.toString("ascii", 8, 12) === "WAVE";
+  if (normalizedMime.includes("wav") || isWav) {
     return { data, mimeType: "audio/wav" };
   }
 
@@ -190,7 +195,16 @@ async function callGemini(apiKey: string, text: string): Promise<AudioResult> {
     }
 
     if (response.ok) {
-      const payload = await response.json() as InteractionResponse;
+      let payload: InteractionResponse;
+      try {
+        payload = await response.json() as InteractionResponse;
+      } catch {
+        lastFailure = new Error("TTS_INVALID_RESPONSE");
+        console.error("Gemini TTS response was not valid JSON", { model });
+        if (index < models.length - 1) continue;
+        throw lastFailure;
+      }
+
       const audio = extractAudio(payload);
       if (audio) return audio;
 
