@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useJituTheme } from "../lib/useJituTheme";
+import ModernFlowMark from "../components/brand/ModernFlowMark";
 
 const links = [
   { href: "/", label: "JITU AI" },
@@ -27,7 +28,7 @@ export default function Nav() {
     <nav aria-label="Main navigation">
       {links.map((l, index) => (
         <Link key={l.href} href={l.href} className={index === 0 ? "nav-brand" : ""}>
-          {index === 0 && <span className="nav-brand-mark" aria-hidden="true">J</span>}
+          {index === 0 && <ModernFlowMark size={30} className="nav-brand-mark" />}
           {l.label}
         </Link>
       ))}
