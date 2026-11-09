@@ -1,5 +1,5 @@
 import { rateLimit } from "../../../lib/limit";
-import { generateGeminiContent } from "../../../lib/gemini";
+import { generateGeminiContent, isConfiguredGeminiModel } from "../../../lib/gemini";
 
 const SYSTEM_PROMPT =
   "You are JITU AI, a friendly assistant for small business owners in Bangladesh. " +
@@ -39,9 +39,16 @@ export async function POST(request: Request) {
   }
 
   let messages: unknown;
+  let preferredModel: string | undefined;
   try {
     const body = await request.json();
     messages = body.messages;
+    if (body.model !== undefined) {
+      if (typeof body.model !== "string" || !isConfiguredGeminiModel(body.model)) {
+        return Response.json({ error: "That AI model is not available for this workspace." }, { status: 400 });
+      }
+      preferredModel = body.model;
+    }
   } catch {
     return Response.json({ error: "Invalid request" }, { status: 400 });
   }
@@ -54,6 +61,7 @@ export async function POST(request: Request) {
     const data = await generateGeminiContent({
       apiKey,
       systemInstruction: SYSTEM_PROMPT,
+      preferredModel,
       contents: messages.map((m) => ({
         role: m.role,
         parts: [{ text: m.text }],
@@ -73,7 +81,7 @@ export async function POST(request: Request) {
       );
     }
 
-    return Response.json({ reply });
+    return Response.json({ reply, model: data.usedModel });
   } catch (error) {
     const code = error instanceof Error ? error.message : "AI_UNAVAILABLE";
     if (code === "AI_TIMEOUT") {
