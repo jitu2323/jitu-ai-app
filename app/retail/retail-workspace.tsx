@@ -41,6 +41,8 @@ export default function RetailWorkspace() {
   const [ready, setReady] = useState(false);
   const [modal, setModal] = useState<"business" | "product" | "customer" | "entry" | "order" | "" > ("");
   const [restockId, setRestockId] = useState("");
+  const [deleteProductId, setDeleteProductId] = useState("");
+  const [deleteSaving, setDeleteSaving] = useState(false);
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<LineItem[]>([]);
   const [saleCustomer, setSaleCustomer] = useState("");
@@ -189,7 +191,7 @@ export default function RetailWorkspace() {
     const entries = status === "Delivered" ? [{ id: makeId("ACC"), title: "Order fulfilled " + current.id, type: "Income" as const, amount: current.total, status: "Approved" as const, createdAt: new Date().toISOString() }, ...workspace.entries] : workspace.entries;
     void persist({ ...workspace, products, customers, entries, orders: workspace.orders.map((order) => order.id === orderId ? { ...order, status } : order) });
   }
-  async function removeProduct(productId: string) {
+  function removeProduct(productId: string) {
     const product = workspace.products.find((item) => item.id === productId);
     if (!product) return;
     const hasHistory = workspace.orders.some((order) => order.lines.some((line) => line.productId === productId));
@@ -199,20 +201,35 @@ export default function RetailWorkspace() {
         : "This product has sales history and cannot be deleted without affecting records.");
       return;
     }
-    if (!window.confirm(workspace.language === "bn"
-      ? `“${product.name}” পণ্যটি মুছে ফেলবেন? এই কাজ ফিরিয়ে আনা যাবে না।`
-      : `Delete “${product.name}”? This cannot be undone.`)) return;
+    setDeleteProductId(productId);
+  }
+  async function confirmDeleteProduct() {
+    if (!deleteProductId || deleteSaving) return;
+    const product = workspace.products.find((item) => item.id === deleteProductId);
+    if (!product) { setDeleteProductId(""); return; }
+    const hasHistory = workspace.orders.some((order) => order.lines.some((line) => line.productId === deleteProductId));
+    if (hasHistory) {
+      setDeleteProductId("");
+      notify(workspace.language === "bn"
+        ? "এই পণ্যের বিক্রির ইতিহাস আছে। হিসাব ঠিক রাখতে এটি মুছে ফেলা যাবে না।"
+        : "This product has sales history and cannot be deleted without affecting records.");
+      return;
+    }
+    setDeleteSaving(true);
     try {
-      const saveResult = await persist({ ...workspace, products: workspace.products.filter((item) => item.id !== productId) });
+      const saveResult = await persist({ ...workspace, products: workspace.products.filter((item) => item.id !== deleteProductId) });
       if (!saveResult.localSaved && !saveResult.cloudSynced) {
         throw new Error("The product deletion could not be saved.");
       }
-      setCart((items) => items.filter((item) => item.productId !== productId));
+      setCart((items) => items.filter((item) => item.productId !== deleteProductId));
+      setDeleteProductId("");
       notify(saveResult.cloudSynced
         ? (workspace.language === "bn" ? "পণ্য মুছে ফেলা হয়েছে" : "Product deleted")
         : (workspace.language === "bn" ? "পণ্যটি এই ডিভাইস থেকে মুছে গেছে; ক্লাউড সিঙ্ক অপেক্ষমাণ।" : "Product removed on this device; cloud sync is pending."));
     } catch {
       notify(workspace.language === "bn" ? "পণ্য মুছে ফেলা যায়নি। আবার চেষ্টা করুন।" : "Product could not be deleted. Please try again.");
+    } finally {
+      setDeleteSaving(false);
     }
   }
   function restockProduct(event: FormEvent<HTMLFormElement>) {
@@ -276,6 +293,7 @@ export default function RetailWorkspace() {
     <div className="retail-mobile-nav">{nav.slice(0, 5).map((item) => <button key={item.id} className={section === item.id ? "active" : ""} onClick={() => setSection(item.id)}><span>{item.icon}</span><small>{item[workspace.language]}</small></button>)}<button onClick={() => setSection("brain")}><span>✳</span><small>{nav[6][workspace.language]}</small></button></div>
     {notice && <div role="status" className="retail-toast">{notice}</div>}
     {saleConfirmOpen && <div className="retail-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saleSaving) setSaleConfirmOpen(false); }}><div className="retail-modal" role="dialog" aria-modal="true" aria-labelledby="sale-confirm-title"><h2 id="sale-confirm-title">{workspace.language === "bn" ? "বিক্রি নিশ্চিত করুন" : "Confirm sale"}</h2><p className="retail-muted-note">{workspace.language === "bn" ? "নিশ্চিত করলে বিক্রির রেকর্ড তৈরি হবে এবং স্টক কমবে।" : "Confirming records this sale and reduces inventory stock."}</p><div className="retail-total-row grand"><span>{t.total}</span><strong>{money(cart.reduce((sum, item) => sum + item.price * item.qty, 0), workspace.language)}</strong></div><div className="retail-modal-actions"><button type="button" className="retail-button secondary" disabled={saleSaving} onClick={() => setSaleConfirmOpen(false)}>{t.cancel}</button><button type="button" className="retail-button" disabled={saleSaving || !cart.length} onClick={() => void completeSale()}>{saleSaving ? (workspace.language === "bn" ? "সংরক্ষণ হচ্ছে…" : "Saving…") : (workspace.language === "bn" ? "বিক্রি নিশ্চিত করুন" : "Confirm sale")}</button></div></div></div>}
+    {deleteProductId && <div className="retail-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !deleteSaving) setDeleteProductId(""); }}><div className="retail-modal" role="dialog" aria-modal="true" aria-labelledby="delete-product-title"><h2 id="delete-product-title">{workspace.language === "bn" ? "পণ্য মুছে ফেলবেন?" : "Delete product?"}</h2><p className="retail-muted-note">{workspace.language === "bn" ? `“${workspace.products.find((item) => item.id === deleteProductId)?.name || ""}” পণ্যটি মুছে ফেলা হবে। এই কাজ ফিরিয়ে আনা যাবে না।` : `“${workspace.products.find((item) => item.id === deleteProductId)?.name || ""}” will be permanently removed. This cannot be undone.`}</p><div className="retail-modal-actions"><button type="button" className="retail-button secondary" disabled={deleteSaving} onClick={() => setDeleteProductId("")}>{t.cancel}</button><button type="button" className="retail-button" disabled={deleteSaving} onClick={() => void confirmDeleteProduct()}>{deleteSaving ? (workspace.language === "bn" ? "মুছে ফেলা হচ্ছে…" : "Deleting…") : (workspace.language === "bn" ? "হ্যাঁ, মুছে ফেলুন" : "Yes, delete")}</button></div></div></div>}
     {restockId && <div className="retail-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setRestockId(""); }}><div className="retail-modal"><button type="button" className="retail-modal-close" onClick={() => setRestockId("")}>×</button><h2>{workspace.language === "bn" ? "স্টক যোগ করুন" : "Receive stock"}</h2><p className="retail-muted-note">{workspace.products.find((item) => item.id === restockId)?.name}</p><form onSubmit={restockProduct}><label className="retail-field">{workspace.language === "bn" ? "যোগ হওয়া পরিমাণ" : "Quantity received"}<input name="quantity" type="number" min="1" step="1" required autoFocus /></label><div className="retail-modal-actions"><button type="button" className="retail-button secondary" onClick={() => setRestockId("")}>{t.cancel}</button><button className="retail-button">{t.save}</button></div></form></div></div>}
     {modal && <div className="retail-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(""); }}><div className="retail-modal"><button type="button" className="retail-modal-close" onClick={() => setModal("")}>×</button><h2>{modal === "order" ? (workspace.language === "bn" ? "নতুন ডেলিভারি অর্ডার" : "New delivery order") : modal === "business" ? (workspace.language === "bn" ? "নতুন ব্যবসা" : "Add a business") : modal === "product" ? t.addProduct : modal === "customer" ? t.addCustomer : t.recordExpense}</h2>{modal === "order" && <form onSubmit={submitOrder}><label className="retail-field">{t.customer}<select name="customerId" required><option value="">{workspace.language === "bn" ? "কাস্টমার নির্বাচন করুন" : "Select customer"}</option>{workspace.customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label><label className="retail-field">{t.products}<select name="productId" required>{workspace.products.filter((product) => product.stock > 0).map((product) => <option key={product.id} value={product.id}>{product.name} · {money(product.price, workspace.language)} · {t.stock} {product.stock}</option>)}</select></label><label className="retail-field">{workspace.language === "bn" ? "পরিমাণ" : "Quantity"}<input name="quantity" type="number" min="1" defaultValue="1" required /></label><p className="retail-muted-note">{workspace.language === "bn" ? "অর্ডার নিশ্চিত করলে পণ্যটি স্টক থেকে সংরক্ষিত হবে। ডেলিভারি বা বাতিল আলাদাভাবে নিশ্চিত করতে হবে।" : "Confirming the order reserves stock. Delivery or cancellation requires a separate confirmation."}</p><div className="retail-modal-actions"><button type="button" className="retail-button secondary" onClick={() => setModal("")}>{t.cancel}</button><button className="retail-button">{workspace.language === "bn" ? "অর্ডার তৈরি করুন" : "Create order"}</button></div></form>}{modal === "business" && <form onSubmit={submitBusiness}><label className="retail-field">{workspace.language === "bn" ? "ব্যবসার নাম" : "Business name"}<input name="business" required maxLength={100} /></label><label className="retail-field">{workspace.language === "bn" ? "প্রধান শাখা" : "Main branch"}<input name="branch" maxLength={100} /></label><div className="retail-modal-actions"><button type="button" className="retail-button secondary" onClick={() => setModal("")}>{t.cancel}</button><button className="retail-button">{workspace.language === "bn" ? "ব্যবসা তৈরি করুন" : "Create business"}</button></div></form>}{modal === "product" && <form onSubmit={submitProduct}><label className="retail-field">{t.name}<input name="name" required maxLength={120} /></label><label className="retail-field">{t.sku}<input name="sku" maxLength={60} /></label><label className="retail-field">{t.category}<input name="category" defaultValue="General" maxLength={60} /></label><div className="retail-form-two"><label className="retail-field">{t.price}<input name="price" type="number" min="1" step="0.01" required /></label><label className="retail-field">{t.cost}<input name="cost" type="number" min="0" step="0.01" defaultValue="0" /></label></div><div className="retail-form-two"><label className="retail-field">{t.stock}<input name="stock" type="number" min="0" step="1" defaultValue="0" /></label><label className="retail-field">{t.reorder}<input name="reorder" type="number" min="0" step="1" defaultValue="3" /></label></div><div className="retail-modal-actions"><button type="button" className="retail-button secondary" onClick={() => setModal("")}>{t.cancel}</button><button className="retail-button">{t.save}</button></div></form>}{modal === "customer" && <form onSubmit={submitCustomer}><label className="retail-field">{t.name}<input name="name" required maxLength={120} /></label><label className="retail-field">{t.phone}<input name="phone" type="tel" maxLength={32} /></label><p className="retail-muted-note">{t.phoneHint}</p><div className="retail-modal-actions"><button type="button" className="retail-button secondary" onClick={() => setModal("")}>{t.cancel}</button><button className="retail-button">{t.save}</button></div></form>}{modal === "entry" && <form onSubmit={submitEntry}><label className="retail-field">{t.title}<input name="title" required maxLength={160} /></label><label className="retail-field">{t.type}<select name="type"><option value="Expense">{t.expense}</option><option value="Income">{t.income}</option><option value="Due">{t.dueType}</option></select></label><label className="retail-field">{t.customer}<select name="customerId"><option value="">{workspace.language === "bn" ? "সাধারণ / নির্দিষ্ট নয়" : "General / unassigned"}</option>{workspace.customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label><label className="retail-field">{t.amount}<input name="amount" type="number" min="1" step="0.01" required /></label><p className="retail-muted-note">{t.accountNote}</p><div className="retail-modal-actions"><button type="button" className="retail-button secondary" onClick={() => setModal("")}>{t.cancel}</button><button className="retail-button">{t.submit}</button></div></form>}</div></div>}
   </main>;
