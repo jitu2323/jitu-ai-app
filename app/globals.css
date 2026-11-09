@@ -1182,3 +1182,66 @@ body:has(.dashboard-shell)::before, body:has(.auth-layout)::before { opacity:.13
 @media (prefers-reduced-motion:reduce) {
  .business-core-stage,.business-core-ring,.business-core-visual::before,.business-core-label { animation:none !important; }
 }
+
+
+/* JITU AI — visible business intelligence login experience */
+.login-intelligence-visual {
+  position:relative; isolation:isolate; width:min(100%,520px); height:340px; margin:-4px auto 0;
+  display:grid; place-items:center; perspective:1100px; transform-style:preserve-3d;
+}
+.login-intelligence-grid {
+  position:absolute; inset:7% 4% 9%; opacity:.42; border-radius:28px;
+  background-image:linear-gradient(rgba(114,139,169,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(114,139,169,.12) 1px,transparent 1px);
+  background-size:28px 28px; mask-image:radial-gradient(ellipse at center,#000 8%,transparent 76%);
+}
+.login-intelligence-orbit {
+  position:absolute; left:50%; top:49%; width:270px; height:116px; margin:-58px 0 0 -135px;
+  border:1px solid rgba(107,139,177,.42); border-radius:50%; transform-style:preserve-3d;
+  box-shadow:0 0 24px rgba(123,155,192,.09),inset 0 0 20px rgba(123,155,192,.05);
+}
+.login-orbit-one { transform:rotateX(67deg) rotateZ(-22deg); animation:login-orbit-spin 16s linear infinite; }
+.login-orbit-two { width:310px;height:154px;margin:-77px 0 0 -155px;transform:rotateX(68deg) rotateZ(58deg);border-color:rgba(161,180,204,.55);animation:login-orbit-spin 22s linear infinite reverse; }
+.login-core-aura { position:absolute;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(135,169,207,.32),rgba(206,222,240,.12) 48%,transparent 72%);filter:blur(8px);animation:login-aura-pulse 5s ease-in-out infinite; }
+.login-core-tile {
+  position:relative;z-index:3;width:116px;height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  border:1px solid rgba(255,255,255,.98);border-radius:30px;
+  background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(225,235,246,.9) 58%,rgba(207,221,238,.85));
+  box-shadow:0 24px 55px rgba(58,83,117,.2),inset 0 2px 8px #fff,inset 0 -8px 18px rgba(113,145,181,.12);
+  transform:rotateX(12deg) rotateY(-13deg) rotateZ(4deg);animation:login-core-hover 6s ease-in-out infinite;
+}
+.login-core-tile .flow-brand-mark {width:76px!important;height:76px!important;border:0;background:transparent;box-shadow:none;}
+.login-core-tile .flow-brand-mark::after {display:none;}
+.login-core-tile span {color:#71859d;font-size:8px;font-weight:900;letter-spacing:.2em;}
+.login-capability-card {
+  position:absolute;z-index:4;display:flex;align-items:center;gap:10px;min-width:214px;padding:12px 13px;
+  border:1px solid rgba(217,228,240,.96);border-radius:15px;background:rgba(255,255,255,.9);
+  box-shadow:0 14px 34px rgba(53,75,104,.105),inset 0 1px 0 #fff;backdrop-filter:blur(14px);
+  animation:login-card-float 6s ease-in-out infinite;
+}
+.login-capability-card>span:nth-child(2) {display:flex;flex-direction:column;gap:4px;}
+.login-capability-card strong {color:#33465d;font-size:10px;font-weight:850;letter-spacing:-.01em;}
+.login-capability-card small {color:#8997a8;font-size:8px;letter-spacing:.01em;}
+.capability-icon {display:grid;place-items:center;width:31px;height:31px;flex:0 0 31px;border-radius:10px;background:linear-gradient(145deg,#f4f8fc,#e6eef7);color:#6683a5;font-size:15px;font-weight:800;}
+.login-capability-card i {width:6px;height:6px;margin-left:auto;border-radius:50%;background:#83b59a;box-shadow:0 0 0 4px rgba(131,181,154,.12);}
+.capability-customer {top:4%;left:0;animation-delay:-1s;}
+.capability-sales {top:17%;right:-1%;animation-delay:-2.8s;}
+.capability-operations {bottom:8%;left:13%;animation-delay:-4s;}
+.login-intelligence-caption {position:absolute;bottom:-1%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;white-space:nowrap;color:#8191a3;font-size:8px;font-weight:900;letter-spacing:.17em;}
+.login-caption-pulse {width:6px;height:6px;border-radius:50%;background:#82b59a;box-shadow:0 0 0 5px rgba(130,181,154,.12),0 0 12px rgba(130,181,154,.4);}
+@keyframes login-orbit-spin {to{rotate:360deg;}}
+@keyframes login-aura-pulse {0%,100%{opacity:.65;transform:scale(.92)}50%{opacity:1;transform:scale(1.1)}}
+@keyframes login-core-hover {0%,100%{transform:translateY(-3px) rotateX(12deg) rotateY(-13deg) rotateZ(4deg)}50%{transform:translateY(7px) rotateX(7deg) rotateY(10deg) rotateZ(-2deg)}}
+@keyframes login-card-float {0%,100%{translate:0 0}50%{translate:0 -7px}}
+@media(max-width:900px){
+ .login-intelligence-visual{height:270px;margin-top:2px;transform:scale(.92);transform-origin:center top;}
+ .capability-customer{left:1%;}.capability-sales{right:0;}
+}
+@media(max-width:560px){
+ .login-intelligence-visual{height:210px;width:115%;margin-left:-7.5%;transform:scale(.86);transform-origin:center top;}
+ .login-capability-card{min-width:190px;padding:9px 10px;}
+ .capability-customer{top:0;left:-1%;}.capability-sales{top:12%;right:-1%;}.capability-operations{bottom:4%;left:9%;}
+ .login-intelligence-caption{font-size:7px;bottom:-3%;}
+}
+@media(prefers-reduced-motion:reduce){
+ .login-intelligence-orbit,.login-core-aura,.login-core-tile,.login-capability-card{animation:none!important;}
+}
