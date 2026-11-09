@@ -47,6 +47,7 @@ export default function Chat() {
   const [selectedModel, setSelectedModel] = useState("");
   const [actualModel, setActualModel] = useState("");
   const [modelsLoading, setModelsLoading] = useState(true);
+  const [modelsUnavailable, setModelsUnavailable] = useState(false);
 
   const recRef = useRef<any>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -83,10 +84,12 @@ export default function Chat() {
         setAvailableModels(models);
         const initial = models.find((model) => model.id === data.defaultModel)?.id || models[0]?.id || "";
         setSelectedModel(initial);
-        setActualModel(initial);
       })
       .catch(() => {
-        if (!cancelled) setAvailableModels([]);
+        if (!cancelled) {
+          setAvailableModels([]);
+          setModelsUnavailable(true);
+        }
       })
       .finally(() => {
         if (!cancelled) setModelsLoading(false);
@@ -297,18 +300,22 @@ export default function Chat() {
     <main className="jitu-chat-shell mx-auto flex min-h-screen max-w-4xl flex-col gap-5 p-4 md:p-7">
       <header className="chat-workspace-header">
         <div className="chat-brand-lockup"><ModernFlowMark size={42} /><span><strong>JITU AI</strong><small>BUSINESS INTELLIGENCE</small></span></div>
-        <div className="chat-engine-pill" title="Models available to the connected Gemini API key">
-          <span key={selectedModel || "default"} className="chat-engine-glyph model-switch-icon" aria-hidden="true">{/lite/i.test(selectedModel) ? "✧" : /pro|argon/i.test(selectedModel) ? "◈" : "✳"}</span>
+        <div className="chat-engine-pill" title="Gemini models available to this workspace">
+          <span key={selectedModel || "default"} className="chat-engine-glyph model-switch-icon" aria-hidden="true">
+            <ModernFlowMark size={21} className="chat-provider-mark" title="JITU AI model selector" />
+          </span>
           <label className="chat-model-select-wrap">
-            <small>AI MODEL</small>
-            <select className="chat-model-select" aria-label="Choose AI model" value={selectedModel}
+            <small>GEMINI MODEL</small>
+            <select className="chat-model-select" aria-label="Choose Gemini model" value={selectedModel}
               disabled={modelsLoading || availableModels.length < 2 || loading}
-              onChange={(event) => { setSelectedModel(event.target.value); setActualModel(event.target.value); }}>
+              onChange={(event) => setSelectedModel(event.target.value)}>
               {modelsLoading && <option value="">Loading models…</option>}
-              {!modelsLoading && availableModels.length === 0 && <option value="">Gemini engine</option>}
+              {!modelsLoading && availableModels.length === 0 && <option value="">Gemini unavailable</option>}
               {availableModels.map((model) => <option key={model.id} value={model.id}>{model.displayName}</option>)}
             </select>
-            <span className="chat-model-caption">{modelsLoading ? "Checking available models" : availableModels.length > 1 ? "Switch model" : "One model configured"}</span>
+            <span className="chat-model-caption" role="status" aria-live="polite">
+              {modelsLoading ? "Checking available models" : availableModels.length > 1 ? "Selected for your next reply" : availableModels.length === 1 ? "One model available" : modelsUnavailable ? "Model list unavailable" : "No models configured"}
+            </span>
           </label>
           <span className="chat-model-status" aria-hidden="true" />
         </div>
@@ -448,3 +455,4 @@ export default function Chat() {
     </main>
   );
 }
+

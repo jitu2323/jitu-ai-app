@@ -1,50 +1,37 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import DashboardLiveData from "./dashboard-live-data";
 import ModernFlowMark from "../components/brand/ModernFlowMark";
 import BusinessCoreVisual from "../components/dashboard/BusinessCoreVisual";
 
-const NAV_GROUPS = [
-  {
-    label: "WORKSPACE",
-    items: [
-      { href: "/", icon: "home", label: "Overview", active: true },
-      { href: "/chat", icon: "sparkles", label: "AI Assistant" },
-      { href: "/post", icon: "file", label: "Post Studio" },
-      { href: "/reply", icon: "reply", label: "Reply Assistant" },
-      { href: "/write", icon: "type", label: "Writing Lab" },
-      { href: "/camera", icon: "scan", label: "AI Vision" },
-    ],
-  },
-  {
-    label: "BUSINESS",
-    items: [
-      { href: "/ledger", icon: "wallet", label: "Finance & Ledger" },
-      { href: "/retail", icon: "store", label: "Retail Business OS" },
-      { href: "/orders", icon: "package", label: "Orders" },
-      { href: "/shop", icon: "building", label: "Business profile" },
-    ],
-  },
-  {
-    label: "CONNECTIONS",
-    items: [
-      { href: "/integrations", icon: "plug", label: "Integrations" },
-      { href: "/moderator", icon: "message", label: "Page Moderator" },
-    ],
-  },
-];
+type Language = "en" | "bn";
 
-const SHORTCUTS = [
-  { href: "/chat", icon: "sparkles", title: "Ask JITU AI", description: "Get help with everyday business tasks", tone: "blue" },
-  { href: "/post", icon: "file", title: "Create a post", description: "Prepare content for your social pages", tone: "violet" },
-  { href: "/reply", icon: "reply", title: "Reply to a customer", description: "Draft a clear customer response", tone: "teal" },
-  { href: "/ledger", icon: "wallet", title: "Record a transaction", description: "Add a payment, due or expense", tone: "amber" },
-];
-
-const BUSINESS_TOOLS = [
-  { href: "/orders", icon: "package", title: "Order management", description: "Track new, confirmed and delivered orders", meta: "FULFILMENT" },
-  { href: "/ledger", icon: "wallet", title: "Finance & ledger", description: "Review customer dues, payments and expenses", meta: "CASH FLOW" },
-  { href: "/moderator", icon: "message", title: "Page moderator", description: "Review incoming events and prepare replies", meta: "CUSTOMER CARE" },
-];
+const COPY = {
+  en: {
+    businessName: "My Business", workspaceOverview: "Workspace overview", businessProfile: "Business profile", copilot: "Your business co-pilot", humanIntelligence: "HUMAN × INTELLIGENCE",
+    breadcrumb: "Workspace", glance: "YOUR BUSINESS, AT A GLANCE", manageWorkspace: "Manage workspace", heroEyebrow: "YOUR BUSINESS OVERVIEW",
+    heroLine1: "Run your business", heroLine2: "with greater clarity.", heroDescription: "A connected workspace for decisions, customer conversations and the daily work that moves your business forward.",
+    startWithJitu: "Start with JITU AI", setupBusiness: "Set up your business", snapshot: "BUSINESS SNAPSHOT", performance: "Performance overview", keyNumbers: "Your key business numbers in one place.", openFinance: "Open finance",
+    quickActions: "QUICK ACTIONS", moveWork: "Move work forward", commonTask: "Start a common task without searching through menus.", shortcuts: "04 SHORTCUTS", notSure: "Not sure where to start?", askDescription: "Describe what you need. JITU AI can help prepare the next step.",
+    businessTools: "BUSINESS TOOLS", yourWorkspace: "Your workspace", everydayAreas: "Jump into the areas you use every day.", manageConnections: "Manage connected services", privacy: "Privacy", terms: "Terms", dataDeletion: "Data deletion",
+    navGroups: [{ label: "WORKSPACE", items: [{ href: "/", icon: "home", label: "Overview", active: true }, { href: "/chat", icon: "sparkles", label: "AI Assistant" }, { href: "/post", icon: "file", label: "Post Studio" }, { href: "/reply", icon: "reply", label: "Reply Assistant" }, { href: "/write", icon: "type", label: "Writing Lab" }, { href: "/camera", icon: "scan", label: "AI Vision" }] }, { label: "BUSINESS", items: [{ href: "/ledger", icon: "wallet", label: "Finance & Ledger" }, { href: "/retail", icon: "store", label: "Retail Business OS" }, { href: "/orders", icon: "package", label: "Orders" }, { href: "/shop", icon: "building", label: "Business profile" }] }, { label: "CONNECTIONS", items: [{ href: "/integrations", icon: "plug", label: "Integrations" }, { href: "/moderator", icon: "message", label: "Page Moderator" }] }],
+    shortcutsData: [{ href: "/chat", icon: "sparkles", title: "Ask JITU AI", description: "Get help with everyday business tasks", tone: "blue" }, { href: "/post", icon: "file", title: "Create a post", description: "Prepare content for your social pages", tone: "violet" }, { href: "/reply", icon: "reply", title: "Reply to a customer", description: "Draft a clear customer response", tone: "teal" }, { href: "/ledger", icon: "wallet", title: "Record a transaction", description: "Add a payment, due or expense", tone: "amber" }],
+    toolsData: [{ href: "/orders", icon: "package", title: "Order management", description: "Track new, confirmed and delivered orders", meta: "FULFILMENT" }, { href: "/ledger", icon: "wallet", title: "Finance & ledger", description: "Review customer dues, payments and expenses", meta: "CASH FLOW" }, { href: "/moderator", icon: "message", title: "Page moderator", description: "Review incoming events and prepare replies", meta: "CUSTOMER CARE" }],
+  },
+  bn: {
+    businessName: "আমার ব্যবসা", workspaceOverview: "ওয়ার্কস্পেস ওভারভিউ", businessProfile: "ব্যবসার প্রোফাইল", copilot: "আপনার ব্যবসার সহকারী", humanIntelligence: "মানুষ × বুদ্ধিমত্তা",
+    breadcrumb: "ওয়ার্কস্পেস", glance: "এক নজরে আপনার ব্যবসা", manageWorkspace: "ওয়ার্কস্পেস পরিচালনা", heroEyebrow: "আপনার ব্যবসার সারসংক্ষেপ",
+    heroLine1: "আপনার ব্যবসা চালান", heroLine2: "আরও স্পষ্টতার সঙ্গে।", heroDescription: "ব্যবসার সিদ্ধান্ত, কাস্টমারের সঙ্গে কথোপকথন এবং প্রতিদিনের কাজ—সবকিছুর জন্য একটি সংযুক্ত ওয়ার্কস্পেস।",
+    startWithJitu: "JITU AI দিয়ে শুরু করুন", setupBusiness: "ব্যবসা সেটআপ করুন", snapshot: "ব্যবসার চিত্র", performance: "কার্যক্রমের সারসংক্ষেপ", keyNumbers: "গুরুত্বপূর্ণ ব্যবসায়িক হিসাব এক জায়গায়।", openFinance: "হিসাব খুলুন",
+    quickActions: "দ্রুত কাজ", moveWork: "কাজ এগিয়ে নিন", commonTask: "মেনুতে খোঁজাখুঁজি না করে পরিচিত কাজ শুরু করুন।", shortcuts: "৪টি শর্টকাট", notSure: "কোথা থেকে শুরু করবেন বুঝতে পারছেন না?", askDescription: "আপনার প্রয়োজনটি লিখুন। পরের ধাপ প্রস্তুত করতে JITU AI সাহায্য করবে।",
+    businessTools: "ব্যবসার টুল", yourWorkspace: "আপনার ওয়ার্কস্পেস", everydayAreas: "প্রতিদিনের কাজের জায়গাগুলোতে দ্রুত যান।", manageConnections: "সংযুক্ত সেবা পরিচালনা", privacy: "গোপনীয়তা", terms: "শর্তাবলি", dataDeletion: "তথ্য মুছুন",
+    navGroups: [{ label: "ওয়ার্কস্পেস", items: [{ href: "/", icon: "home", label: "ওভারভিউ", active: true }, { href: "/chat", icon: "sparkles", label: "এআই সহায়ক" }, { href: "/post", icon: "file", label: "পোস্ট স্টুডিও" }, { href: "/reply", icon: "reply", label: "রিপ্লাই সহায়ক" }, { href: "/write", icon: "type", label: "রাইটিং ল্যাব" }, { href: "/camera", icon: "scan", label: "এআই ভিশন" }] }, { label: "ব্যবসা", items: [{ href: "/ledger", icon: "wallet", label: "হিসাব ও লেজার" }, { href: "/retail", icon: "store", label: "রিটেইল বিজনেস OS" }, { href: "/orders", icon: "package", label: "অর্ডার" }, { href: "/shop", icon: "building", label: "ব্যবসার প্রোফাইল" }] }, { label: "সংযোগ", items: [{ href: "/integrations", icon: "plug", label: "ইন্টিগ্রেশন" }, { href: "/moderator", icon: "message", label: "পেজ মডারেটর" }] }],
+    shortcutsData: [{ href: "/chat", icon: "sparkles", title: "JITU AI-কে জিজ্ঞেস করুন", description: "প্রতিদিনের ব্যবসায়িক কাজে সহায়তা নিন", tone: "blue" }, { href: "/post", icon: "file", title: "পোস্ট তৈরি করুন", description: "সামাজিক পেজের জন্য কনটেন্ট তৈরি করুন", tone: "violet" }, { href: "/reply", icon: "reply", title: "কাস্টমারকে উত্তর দিন", description: "পরিষ্কার ও ভদ্র উত্তর তৈরি করুন", tone: "teal" }, { href: "/ledger", icon: "wallet", title: "লেনদেন লিখুন", description: "পেমেন্ট, বাকি বা খরচ যোগ করুন", tone: "amber" }],
+    toolsData: [{ href: "/orders", icon: "package", title: "অর্ডার ব্যবস্থাপনা", description: "নতুন, নিশ্চিত ও ডেলিভারি হওয়া অর্ডার দেখুন", meta: "অর্ডার" }, { href: "/ledger", icon: "wallet", title: "হিসাব ও লেজার", description: "কাস্টমারের বাকি, পেমেন্ট ও খরচ পর্যালোচনা করুন", meta: "নগদ প্রবাহ" }, { href: "/moderator", icon: "message", title: "পেজ মডারেটর", description: "আসা মেসেজ দেখুন এবং উত্তর তৈরি করুন", meta: "কাস্টমার সেবা" }],
+  },
+} as const;
 
 const ICON_PATHS: Record<string, string[]> = {
   home: ["M3 10.5 12 3l9 7.5", "M5.5 9.5V21h13V9.5", "M9.5 21v-6.5h5V21"],
@@ -70,6 +57,25 @@ function DashboardIcon({ name, size = 18 }: { name: string; size?: number }) {
 }
 
 export default function Home() {
+  const [language, setLanguage] = useState<Language>("en");
+
+  useEffect(() => {
+    const savedLanguage = window.localStorage.getItem("jitu-ai-dashboard-language");
+    if (savedLanguage === "bn") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLanguage("bn");
+      document.documentElement.lang = "bn";
+    }
+  }, []);
+
+  const t = COPY[language];
+  function toggleLanguage() {
+    const nextLanguage: Language = language === "en" ? "bn" : "en";
+    window.localStorage.setItem("jitu-ai-dashboard-language", nextLanguage);
+    document.documentElement.lang = nextLanguage;
+    setLanguage(nextLanguage);
+  }
+
   return (
     <main className="dashboard-shell">
       <aside className="dashboard-sidebar" aria-label="Dashboard sidebar">
@@ -79,46 +85,49 @@ export default function Home() {
         </Link>
         <div className="sidebar-business">
           <span className="business-avatar">B</span>
-          <span><strong>My Business</strong><small>Workspace overview</small></span>
+          <span><strong>{t.businessName}</strong><small>{t.workspaceOverview}</small></span>
           <span className="sidebar-chevron">⌄</span>
         </div>
         <div className="sidebar-navigation">
-          {NAV_GROUPS.map((group) => (
+          {t.navGroups.map((group) => (
             <div className="sidebar-group" key={group.label}>
               <p>{group.label}</p>
               {group.items.map((item) => (
-                <Link key={item.href} href={item.href} className={item.active ? "sidebar-link active" : "sidebar-link"}>
+                <Link key={item.href} href={item.href} className={item.href === "/" ? "sidebar-link active" : "sidebar-link"}>
                   <span className="sidebar-link-icon"><DashboardIcon name={item.icon} /></span><span>{item.label}</span>
-                  {item.active && <span className="sidebar-active-dot" />}
+                  {item.href === "/" && <span className="sidebar-active-dot" />}
                 </Link>
               ))}
             </div>
           ))}
         </div>
         <div className="sidebar-bottom">
-          <div className="sidebar-ai-status"><span className="sidebar-status-orb">✳</span><span><strong>JITU AI</strong><small>Your business co-pilot</small></span><span className="sidebar-online-dot" /></div>
-          <p>HUMAN × INTELLIGENCE</p>
+          <div className="sidebar-ai-status"><span className="sidebar-status-orb">✳</span><span><strong>JITU AI</strong><small>{t.copilot}</small></span><span className="sidebar-online-dot" /></div>
+          <p>{t.humanIntelligence}</p>
         </div>
       </aside>
 
       <div className="dashboard-main">
         <header className="dashboard-topbar">
-          <div className="dashboard-breadcrumb"><span>Workspace</span><span>/</span><strong>Overview</strong></div>
+          <div className="dashboard-breadcrumb"><span>{t.breadcrumb}</span><span>/</span><strong>{t.navGroups[0].items[0].label}</strong></div>
           <div className="dashboard-topbar-actions">
-            <span className="dashboard-date-label">YOUR BUSINESS, AT A GLANCE</span>
-            <Link href="/shop" className="dashboard-profile" aria-label="Open business profile"><span className="profile-avatar">J</span><span><strong>Business profile</strong><small>Manage workspace</small></span><span className="profile-arrow">↗</span></Link>
+            <button type="button" className="dashboard-language-toggle" onClick={toggleLanguage} aria-label={language === "en" ? "বাংলায় দেখুন" : "Switch to English"} title={language === "en" ? "বাংলায় দেখুন" : "Switch to English"}>
+              {language === "en" ? "বাংলা" : "EN"}
+            </button>
+            <span className="dashboard-date-label">{t.glance}</span>
+            <Link href="/shop" className="dashboard-profile" aria-label={t.businessProfile}><span className="profile-avatar">J</span><span><strong>{t.businessProfile}</strong><small>{t.manageWorkspace}</small></span><span className="profile-arrow">↗</span></Link>
           </div>
         </header>
 
         <div className="dashboard-content">
           <section className="dashboard-welcome">
             <div className="welcome-copy">
-              <span className="dashboard-eyebrow"><span className="welcome-live-dot" /> YOUR BUSINESS OVERVIEW</span>
-              <h1>Run your business<br /><span>with greater clarity.</span></h1>
-              <p>A connected workspace for decisions, customer conversations and the daily work that moves your business forward.</p>
+              <span className="dashboard-eyebrow"><span className="welcome-live-dot" /> {t.heroEyebrow}</span>
+              <h1>{t.heroLine1}<br /><span>{t.heroLine2}</span></h1>
+              <p>{t.heroDescription}</p>
               <div className="welcome-actions">
-                <Link href="/chat" className="dashboard-primary-button"><span>✳</span> Start with JITU AI <span className="button-arrow">↗</span></Link>
-                <Link href="/shop" className="dashboard-secondary-button">Set up your business</Link>
+                <Link href="/chat" className="dashboard-primary-button"><span>✳</span> {t.startWithJitu} <span className="button-arrow">↗</span></Link>
+                <Link href="/shop" className="dashboard-secondary-button">{t.setupBusiness}</Link>
               </div>
             </div>
             <BusinessCoreVisual />
@@ -127,20 +136,20 @@ export default function Home() {
 
           <section className="dashboard-section">
             <div className="dashboard-section-heading">
-              <div><span className="dashboard-eyebrow">BUSINESS SNAPSHOT</span><h2>Performance overview</h2><p>Your key business numbers in one place.</p></div>
-              <Link href="/ledger" className="dashboard-text-link">Open finance <span>↗</span></Link>
+              <div><span className="dashboard-eyebrow">{t.snapshot}</span><h2>{t.performance}</h2><p>{t.keyNumbers}</p></div>
+              <Link href="/ledger" className="dashboard-text-link">{t.openFinance} <span>↗</span></Link>
             </div>
-            <DashboardLiveData />
+            <DashboardLiveData language={language} />
           </section>
 
           <section className="dashboard-lower-grid">
             <div className="dashboard-panel quick-panel">
               <div className="dashboard-section-heading compact-heading">
-                <div><span className="dashboard-eyebrow">QUICK ACTIONS</span><h2>Move work forward</h2><p>Start a common task without searching through menus.</p></div>
-                <span className="panel-count">04 SHORTCUTS</span>
+                <div><span className="dashboard-eyebrow">{t.quickActions}</span><h2>{t.moveWork}</h2><p>{t.commonTask}</p></div>
+                <span className="panel-count">{t.shortcuts}</span>
               </div>
               <div className="dashboard-shortcut-grid">
-                {SHORTCUTS.map((item) => (
+                {t.shortcutsData.map((item) => (
                   <Link href={item.href} className="dashboard-shortcut" key={item.href}>
                     <span className={`shortcut-icon shortcut-${item.tone}`}><DashboardIcon name={item.icon} size={19} /></span>
                     <span className="shortcut-copy"><strong>{item.title}</strong><small>{item.description}</small></span>
@@ -150,16 +159,16 @@ export default function Home() {
               </div>
               <Link href="/chat" className="dashboard-ai-prompt">
                 <span className="dashboard-ai-prompt-icon">✳</span>
-                <span><strong>Not sure where to start?</strong><small>Describe what you need. JITU AI can help prepare the next step.</small></span>
+                <span><strong>{t.notSure}</strong><small>{t.askDescription}</small></span>
                 <span className="dashboard-ai-prompt-arrow">↗</span>
               </Link>
             </div>
             <div className="dashboard-panel tools-panel">
               <div className="dashboard-section-heading compact-heading">
-                <div><span className="dashboard-eyebrow">BUSINESS TOOLS</span><h2>Your workspace</h2><p>Jump into the areas you use every day.</p></div>
+                <div><span className="dashboard-eyebrow">{t.businessTools}</span><h2>{t.yourWorkspace}</h2><p>{t.everydayAreas}</p></div>
               </div>
               <div className="dashboard-tool-list">
-                {BUSINESS_TOOLS.map((item) => (
+                {t.toolsData.map((item) => (
                   <Link href={item.href} className="dashboard-tool-link" key={item.href}>
                     <span className="dashboard-tool-icon"><DashboardIcon name={item.icon} size={18} /></span>
                     <span className="dashboard-tool-copy"><strong>{item.title}</strong><small>{item.description}</small></span>
@@ -168,13 +177,14 @@ export default function Home() {
                   </Link>
                 ))}
               </div>
-              <Link href="/integrations" className="dashboard-integrations-link"><span className="integration-link-dot" /> Manage connected services <span>↗</span></Link>
+              <Link href="/integrations" className="dashboard-integrations-link"><span className="integration-link-dot" /> {t.manageConnections} <span>↗</span></Link>
             </div>
           </section>
 
-          <footer className="dashboard-footer"><span>© 2026 JITU AI · HUMAN × INTELLIGENCE</span><span><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/data-deletion">Data deletion</Link></span></footer>
+          <footer className="dashboard-footer"><span>© 2026 JITU AI · {t.humanIntelligence}</span><span><Link href="/privacy">{t.privacy}</Link><Link href="/terms">{t.terms}</Link><Link href="/data-deletion">{t.dataDeletion}</Link></span></footer>
         </div>
       </div>
     </main>
   );
 }
+
