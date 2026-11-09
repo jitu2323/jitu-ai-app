@@ -1247,6 +1247,20 @@ body:has(.dashboard-shell)::before, body:has(.auth-layout)::before { opacity:.13
 }
 
 
+/* Shared, unobtrusive progress feedback for actions and the Retail Business Brain. */
+@keyframes jitu-progress-spin { to { transform:rotate(360deg); } }
+@keyframes jitu-thinking-pulse { 0%,60%,100% { opacity:.4; transform:translateY(0); } 30% { opacity:1; transform:translateY(-2px); } }
+button[aria-busy="true"] { cursor:progress; }
+button[aria-busy="true"]::before { content:""; display:inline-block; width:14px; height:14px; margin-right:8px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; vertical-align:-2px; animation:jitu-progress-spin .78s linear infinite; }
+.ai-thinking-indicator { display:flex; align-items:center; gap:9px; align-self:flex-start; padding:7px 10px; color:#66788d; font-size:10px; }
+.ai-thinking-indicator .ai-thinking-mark { flex:0 0 30px; border-radius:8px; }
+.ai-thinking-dots { position:relative; width:18px; height:8px; margin-left:1px; color:#7187a0; }
+.ai-thinking-dots::after { position:absolute; inset:0; content:""; width:4px; height:4px; border-radius:50%; background:currentColor; box-shadow:7px 0 currentColor,14px 0 currentColor; animation:jitu-thinking-pulse .95s ease-in-out infinite; }
+html[data-theme="dark"] .retail-chat-card .ai-thinking-indicator { color:#bdc9d6; }
+@media(prefers-reduced-motion:reduce) {
+  button[aria-busy="true"]::before,.ai-thinking-dots::after { animation:none!important; }
+}
+
 /* JITU AI — dashboard workspace composition */
 .dashboard-welcome {
   min-height:310px;
