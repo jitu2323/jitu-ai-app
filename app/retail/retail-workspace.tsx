@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
+import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import AiThinkingIndicator from "../ai-thinking-indicator";
 import { useJituTheme } from "../../lib/useJituTheme";
 import { useSynced } from "../../lib/useSynced";
@@ -9,8 +9,8 @@ import { useSynced } from "../../lib/useSynced";
 type Product = { id: string; name: string; sku: string; category: string; price: number; cost: number; stock: number; reorder: number };
 type Customer = { id: string; name: string; phone: string; visits: number; spend: number; due: number };
 type LineItem = { productId: string; name: string; qty: number; price: number; cost: number };
-type Order = { id: string; customer: string; customerId?: string; lines: LineItem[]; total: number; status: "New" | "Processing" | "Ready" | "Delivered" | "Cancelled"; payment: string; createdAt: string };
-type Entry = { id: string; title: string; customerId?: string; type: "Income" | "Expense" | "Due"; amount: number; status: "Pending" | "Approved" | "Dismissed"; createdAt: string };
+type Order = { id: string; customer: string; customerId?: string; lines: LineItem[]; total: number; status: "New" | "Processing" | "Ready" | "Delivered" | "Cancelled"; payment: string; paymentStatus?: "Unpaid" | "Partial" | "Paid"; paidAmount?: number; createdAt: string };
+type Entry = { id: string; title: string; customerId?: string; orderId?: string; settlementFor?: "order"; paymentMethod?: string; type: "Income" | "Expense" | "Due"; amount: number; status: "Pending" | "Approved" | "Dismissed"; createdAt: string };
 type Workspace = { id: string; businessName: string; branch: string; language: "en" | "bn"; products: Product[]; customers: Customer[]; orders: Order[]; entries: Entry[] };
 type BrainMessage = { role: "user" | "assistant"; text: string };
 
@@ -33,6 +33,14 @@ const txt = {
 
 function money(value: number, language: "en" | "bn") { return "৳" + new Intl.NumberFormat(language === "bn" ? "bn-BD" : "en-BD", { maximumFractionDigits: 0 }).format(value); }
 function makeId(prefix: string) { return prefix + "-" + Date.now().toString(36).toUpperCase(); }
+function orderPaymentStatus(order: Order): "Unpaid" | "Partial" | "Paid" {
+  if (order.paymentStatus) return order.paymentStatus;
+  return order.payment === "To collect" ? "Unpaid" : "Paid";
+}
+function orderPaidAmount(order: Order): number {
+  if (Number.isFinite(order.paidAmount)) return Math.max(0, Number(order.paidAmount));
+  return orderPaymentStatus(order) === "Paid" ? order.total : 0;
+}
 
 export default function RetailWorkspace() {
   const { theme, toggleTheme } = useJituTheme();
@@ -50,6 +58,10 @@ export default function RetailWorkspace() {
   const [payment, setPayment] = useState("Cash");
   const [saleConfirmOpen, setSaleConfirmOpen] = useState(false);
   const [saleSaving, setSaleSaving] = useState(false);
+  const [paymentOrderId, setPaymentOrderId] = useState("");
+  const [paymentSaving, setPaymentSaving] = useState(false);
+  const [approvingEntries, setApprovingEntries] = useState<Set<string>>(() => new Set());
+  const mutationLocks = useRef(new Set<string>());
   const [notice, setNotice] = useState("");
   const [brainInput, setBrainInput] = useState("");
   const [brainMessages, setBrainMessages] = useState<BrainMessage[]>([]);
@@ -97,7 +109,9 @@ export default function RetailWorkspace() {
   const totalSales = workspace.orders.filter((order) => order.status === "Delivered").reduce((sum, order) => sum + order.total, 0);
   const salesToday = workspace.orders.filter((order) => order.status === "Delivered" && new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(order.createdAt)) === todayKey).reduce((sum, order) => sum + order.total, 0);
   const openOrders = workspace.orders.filter((order) => !["Delivered", "Cancelled"].includes(order.status)).length;
-  const totalDue = workspace.customers.reduce((sum, customer) => sum + customer.due, 0) + workspace.entries.filter((entry) => entry.type === "Due" && entry.status === "Approved" && !entry.customerId).reduce((sum, entry) => sum + entry.amount, 0);
+  const unassignedDue = workspace.entries.filter((entry) => entry.type === "Due" && entry.status === "Approved" && !entry.customerId).reduce((sum, entry) => sum + entry.amount, 0);
+  const unassignedOrderPayments = workspace.entries.filter((entry) => entry.type === "Income" && entry.status === "Approved" && entry.settlementFor === "order" && !entry.customerId).reduce((sum, entry) => sum + entry.amount, 0);
+  const totalDue = Math.max(0, workspace.customers.reduce((sum, customer) => sum + customer.due, 0) + unassignedDue - unassignedOrderPayments);
   const margin = workspace.orders.filter((order) => order.status === "Delivered").reduce((sum, order) => sum + order.lines.reduce((lineSum, line) => lineSum + (line.price - line.cost) * line.qty, 0), 0);
   const lowStock = workspace.products.filter((product) => product.stock <= product.reorder);
   const filteredProducts = useMemo(() => workspace.products.filter((product) => (product.name + product.sku + product.category).toLowerCase().includes(query.toLowerCase())), [workspace.products, query]);
@@ -129,7 +143,7 @@ export default function RetailWorkspace() {
     const customer = workspace.customers.find((item) => item.id === customerId), product = workspace.products.find((item) => item.id === productId);
     if (!customer || !product || !Number.isInteger(qty) || qty <= 0 || qty > product.stock) { notify(workspace.language === "bn" ? "কাস্টমার, পণ্য ও মজুতের পরিমাণ যাচাই করুন।" : "Check the customer, product and available stock."); return; }
     if (!window.confirm(workspace.language === "bn" ? "এই অর্ডার নিশ্চিত করে স্টক সংরক্ষণ করবেন?" : "Confirm this order and reserve its stock?")) return;
-    const order: Order = { id: makeId("ORD"), customer: customer.name, customerId, lines: [{ productId, name: product.name, qty, price: product.price, cost: product.cost }], total: product.price * qty, status: "New", payment: "To collect", createdAt: new Date().toISOString() };
+    const order: Order = { id: makeId("ORD"), customer: customer.name, customerId, lines: [{ productId, name: product.name, qty, price: product.price, cost: product.cost }], total: product.price * qty, status: "New", payment: "To collect", paymentStatus: "Unpaid", paidAmount: 0, createdAt: new Date().toISOString() };
     void persist({ ...workspace, orders: [order, ...workspace.orders], products: workspace.products.map((item) => item.id === productId ? { ...item, stock: item.stock - qty } : item) });
     setModal(""); notify(workspace.language === "bn" ? "অর্ডার তৈরি হয়েছে, স্টক সংরক্ষিত" : "Order created and stock reserved");
   }
@@ -158,9 +172,9 @@ export default function RetailWorkspace() {
     setSaleSaving(true);
     try {
       const customer = workspace.customers.find((entry) => entry.id === saleCustomer);
-      const order: Order = { id: makeId("SALE"), customer: customer?.name || (workspace.language === "bn" ? "ওয়াক-ইন কাস্টমার" : "Walk-in customer"), customerId: customer?.id, lines: cart, total: cart.reduce((sum, item) => sum + item.price * item.qty, 0), status: "Delivered", payment, createdAt: new Date().toISOString() };
+      const order: Order = { id: makeId("SALE"), customer: customer?.name || (workspace.language === "bn" ? "ওয়াক-ইন কাস্টমার" : "Walk-in customer"), customerId: customer?.id, lines: cart, total: cart.reduce((sum, item) => sum + item.price * item.qty, 0), status: "Delivered", payment, paymentStatus: "Paid", paidAmount: cart.reduce((sum, item) => sum + item.price * item.qty, 0), createdAt: new Date().toISOString() };
       const updatedCustomers = customer ? workspace.customers.map((entry) => entry.id === customer.id ? { ...entry, visits: entry.visits + 1, spend: entry.spend + order.total } : entry) : workspace.customers;
-      const saleEntry: Entry = { id: makeId("ACC"), title: "POS sale " + order.id, type: "Income", amount: order.total, status: "Approved", createdAt: order.createdAt };
+      const saleEntry: Entry = { id: makeId("ACC"), title: "POS sale " + order.id, type: "Income", amount: order.total, status: "Approved", orderId: order.id, createdAt: order.createdAt };
       const saveResult = await persist({ ...workspace, orders: [order, ...workspace.orders], entries: [saleEntry, ...workspace.entries], customers: updatedCustomers, products: workspace.products.map((product) => { const line = cart.find((item) => item.productId === product.id); return line ? { ...product, stock: product.stock - line.qty } : product; }) });
       if (!saveResult.localSaved && !saveResult.cloudSynced) {
         throw new Error("The sale could not be saved locally or to the cloud.");
@@ -177,20 +191,143 @@ export default function RetailWorkspace() {
       setSaleSaving(false);
     }
   }
-  function decideEntry(id: string, status: "Approved" | "Dismissed") {
-    const entry = pending.find((item) => item.id === id); if (!entry || !window.confirm(t.approvalNote)) return;
-    const customers = status === "Approved" && entry.type === "Due" && entry.customerId ? workspace.customers.map((customer) => customer.id === entry.customerId ? { ...customer, due: customer.due + entry.amount } : customer) : workspace.customers;
-    void persist({ ...workspace, customers, entries: workspace.entries.map((item) => item.id === id ? { ...item, status } : item) });
+  async function decideEntry(id: string, status: "Approved" | "Dismissed") {
+    const entry = pending.find((item) => item.id === id);
+    const lockKey = "workspace-transaction";
+    if (!entry || mutationLocks.current.has(lockKey)) return;
+    mutationLocks.current.add(lockKey);
+    setApprovingEntries((current) => new Set(current).add(id));
+    try {
+      const approvalConfirm = entry.settlementFor === "order"
+        ? (workspace.language === "bn" ? "এই পেমেন্ট রেকর্ড অনুমোদন করে অর্ডারের বাকি কমাবেন? কোনো টাকা পাঠানো হবে না।" : "Approve this payment record and reduce the order due? No money will be transferred.")
+        : t.approvalNote;
+      if (!window.confirm(approvalConfirm)) return;
+
+      let customers = workspace.customers;
+      let orders = workspace.orders;
+      if (status === "Approved" && entry.settlementFor === "order") {
+        const order = workspace.orders.find((item) => item.id === entry.orderId);
+        if (!order || order.status !== "Delivered" || orderPaymentStatus(order) === "Paid") {
+          notify(workspace.language === "bn" ? "এই অর্ডারের পেমেন্ট আর অনুমোদন করা যাবে না।" : "This order payment can no longer be approved.");
+          return;
+        }
+        const nextPaid = orderPaidAmount(order) + entry.amount;
+        if (!Number.isFinite(entry.amount) || entry.amount <= 0 || nextPaid > order.total + 0.005) {
+          notify(workspace.language === "bn" ? "পেমেন্টের পরিমাণ যাচাই করুন।" : "Check the payment amount before approval.");
+          return;
+        }
+        customers = entry.customerId
+          ? workspace.customers.map((customer) => customer.id === entry.customerId ? { ...customer, due: Math.max(0, customer.due - entry.amount) } : customer)
+          : workspace.customers;
+        orders = workspace.orders.map((item) => item.id === order.id ? {
+          ...item,
+          paidAmount: Math.min(nextPaid, item.total),
+          paymentStatus: nextPaid >= item.total - 0.005 ? "Paid" : "Partial",
+          payment: entry.paymentMethod || item.payment,
+        } : item);
+      } else if (status === "Approved" && entry.type === "Due" && entry.customerId) {
+        customers = workspace.customers.map((customer) => customer.id === entry.customerId ? { ...customer, due: customer.due + entry.amount } : customer);
+      }
+      const result = await persist({ ...workspace, customers, orders, entries: workspace.entries.map((item) => item.id === id ? { ...item, status } : item) });
+      if (!result.localSaved && !result.cloudSynced) throw new Error("Approval was not saved.");
+    } catch {
+      notify(workspace.language === "bn" ? "রেকর্ড সংরক্ষণ হয়নি। আবার চেষ্টা করুন।" : "The record was not saved. Please try again.");
+    } finally {
+      mutationLocks.current.delete(lockKey);
+      setApprovingEntries((current) => { const next = new Set(current); next.delete(id); return next; });
+    }
   }
-  function updateOrder(orderId: string, status: Order["status"]) {
-    if (!window.confirm(t.confirmStatus)) return;
+  async function updateOrder(orderId: string, status: Order["status"]) {
+    const lockKey = "workspace-transaction";
+    if (mutationLocks.current.has(lockKey)) return;
     const current = workspace.orders.find((order) => order.id === orderId);
     if (!current || current.status === "Delivered" || current.status === "Cancelled") return;
-    const products = status === "Cancelled" ? workspace.products.map((product) => ({ ...product, stock: product.stock + current.lines.filter((line) => line.productId === product.id).reduce((sum, line) => sum + line.qty, 0) })) : workspace.products;
-    const customer = status === "Delivered" && current.customerId ? workspace.customers.find((item) => item.id === current.customerId) : undefined;
-    const customers = customer ? workspace.customers.map((item) => item.id === customer.id ? { ...item, visits: item.visits + 1, spend: item.spend + current.total } : item) : workspace.customers;
-    const entries = status === "Delivered" ? [{ id: makeId("ACC"), title: "Order fulfilled " + current.id, type: "Income" as const, amount: current.total, status: "Approved" as const, createdAt: new Date().toISOString() }, ...workspace.entries] : workspace.entries;
-    void persist({ ...workspace, products, customers, entries, orders: workspace.orders.map((order) => order.id === orderId ? { ...order, status } : order) });
+    mutationLocks.current.add(lockKey);
+    try {
+      const paymentState = orderPaymentStatus(current);
+      const paidAmount = orderPaidAmount(current);
+      const outstanding = Math.max(0, current.total - paidAmount);
+      const confirmation = status === "Delivered" && outstanding > 0
+        ? (workspace.language === "bn" ? `ডেলিভারি নিশ্চিত করলে ${money(outstanding, workspace.language)} কাস্টমারের বাকি হিসেবে রেকর্ড হবে। কোনো পেমেন্ট ধরা হবে না।` : `Confirming delivery records ${money(outstanding, workspace.language)} as customer due. No payment will be recorded.`)
+        : t.confirmStatus;
+      if (!window.confirm(confirmation)) return;
+      const products = status === "Cancelled" ? workspace.products.map((product) => ({ ...product, stock: product.stock + current.lines.filter((line) => line.productId === product.id).reduce((sum, line) => sum + line.qty, 0) })) : workspace.products;
+      const customer = status === "Delivered" && current.customerId ? workspace.customers.find((item) => item.id === current.customerId) : undefined;
+      const customers = customer ? workspace.customers.map((item) => item.id === customer.id ? { ...item, visits: item.visits + 1, spend: item.spend + current.total, due: item.due + outstanding } : item) : workspace.customers;
+      const deliveredEntry: Entry | null = status === "Delivered" ? {
+        id: makeId("ACC"),
+        title: (outstanding > 0 ? "Order due " : "Order paid ") + current.id,
+        type: outstanding > 0 ? "Due" : "Income",
+        amount: outstanding > 0 ? outstanding : current.total,
+        status: "Approved",
+        customerId: current.customerId,
+        orderId: current.id,
+        createdAt: new Date().toISOString(),
+      } : null;
+      const entries = deliveredEntry ? [deliveredEntry, ...workspace.entries] : workspace.entries;
+      const orders = workspace.orders.map((order) => order.id === orderId ? {
+        ...order,
+        status,
+        paymentStatus: status === "Delivered" ? (outstanding > 0 ? (paidAmount > 0 ? "Partial" : "Unpaid") : "Paid") : paymentState,
+        paidAmount,
+      } : order);
+      const result = await persist({ ...workspace, products, customers, entries, orders });
+      if (!result.localSaved && !result.cloudSynced) throw new Error("Order update was not saved.");
+    } catch {
+      notify(workspace.language === "bn" ? "অর্ডার আপডেট সংরক্ষণ হয়নি। আবার চেষ্টা করুন।" : "Order update was not saved. Please try again.");
+    } finally {
+      mutationLocks.current.delete(lockKey);
+    }
+  }
+
+  async function recordOrderPayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const order = workspace.orders.find((item) => item.id === paymentOrderId);
+    if (!order || order.status !== "Delivered" || orderPaymentStatus(order) === "Paid") {
+      setPaymentOrderId("");
+      return;
+    }
+    if (workspace.entries.some((entry) => entry.orderId === order.id && entry.settlementFor === "order" && entry.status === "Pending")) {
+      notify(workspace.language === "bn" ? "এই অর্ডারের পেমেন্ট ইতিমধ্যে পর্যালোচনার অপেক্ষায় আছে।" : "A payment for this order is already awaiting review.");
+      setPaymentOrderId("");
+      return;
+    }
+    const form = new FormData(event.currentTarget);
+    const amount = Number(form.get("amount"));
+    const selectedMethod = String(form.get("paymentMethod") || "Cash");
+    const paymentMethod = ["Cash", "bKash", "Nagad", "Bank / card"].includes(selectedMethod) ? selectedMethod : "Cash";
+    const outstanding = Math.max(0, order.total - orderPaidAmount(order));
+    if (!Number.isFinite(amount) || amount <= 0 || amount > outstanding + 0.005) {
+      notify(workspace.language === "bn" ? "বাকি পেমেন্টের সীমার মধ্যে সঠিক পরিমাণ দিন।" : "Enter a valid amount within the remaining balance.");
+      return;
+    }
+    const lockKey = "workspace-transaction";
+    if (mutationLocks.current.has(lockKey)) return;
+    mutationLocks.current.add(lockKey);
+    setPaymentSaving(true);
+    try {
+      const entry: Entry = {
+        id: makeId("PAY"),
+        title: (workspace.language === "bn" ? "পেমেন্ট পর্যালোচনা · " : "Payment review · ") + order.id,
+        customerId: order.customerId,
+        orderId: order.id,
+        settlementFor: "order",
+        paymentMethod,
+        type: "Income",
+        amount,
+        status: "Pending",
+        createdAt: new Date().toISOString(),
+      };
+      const result = await persist({ ...workspace, entries: [entry, ...workspace.entries] });
+      if (!result.localSaved && !result.cloudSynced) throw new Error("Could not save the payment record.");
+      setPaymentOrderId("");
+      notify(workspace.language === "bn" ? "পেমেন্ট রেকর্ড অনুমোদনের অপেক্ষায় আছে।" : "Payment record submitted for approval.");
+    } catch {
+      notify(workspace.language === "bn" ? "পেমেন্ট রেকর্ড সংরক্ষণ হয়নি। আবার চেষ্টা করুন।" : "Payment record was not saved. Please try again.");
+    } finally {
+      setPaymentSaving(false);
+      mutationLocks.current.delete(lockKey);
+    }
   }
   function removeProduct(productId: string) {
     const product = workspace.products.find((item) => item.id === productId);
@@ -280,10 +417,46 @@ export default function RetailWorkspace() {
         </>}
         {section === "pos" && <section className="retail-page-section"><PageHeading eyebrow="JITU RETAIL" title={nav[1][workspace.language]} description={workspace.language === "bn" ? "পণ্য যোগ করুন, মোট যাচাই করুন এবং নিজে নিশ্চিত করে বিক্রি রেকর্ড করুন।" : "Add items, review the total and confirm to record a sale."} /><div className="retail-pos-layout"><div className="retail-card"><div className="retail-card-heading"><div><h2>{t.products}</h2></div><input className="retail-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} /></div>{filteredProducts.length ? <div className="retail-product-grid">{filteredProducts.map((product) => <button type="button" key={product.id} className="retail-product-card" disabled={product.stock <= 0} onClick={() => addToCart(product)}><span className="retail-product-symbol">▣</span><strong>{product.name}</strong><small>{product.category} · {t.stock}: {product.stock}</small><b>{money(product.price, workspace.language)}</b></button>)}</div> : <Empty message={t.empty} action={<button type="button" className="retail-text-button" onClick={() => setModal("product")}>{t.addProduct} +</button>} />}</div><div className="retail-card retail-cart"><div className="retail-card-heading"><div><span className="retail-eyebrow">{t.cart}</span><h2>{cart.length} {t.products.toLowerCase()}</h2></div><span className="retail-count">{cart.reduce((sum, item) => sum + item.qty, 0)}</span></div>{cart.length ? <div className="retail-list">{cart.map((item) => <div key={item.productId} className="retail-cart-row"><span className="retail-row-copy"><strong>{item.name}</strong><small>{money(item.price, workspace.language)} × {item.qty}</small></span><div className="retail-quantity"><button type="button" onClick={() => changeQty(item.productId, -1)}>−</button><span>{item.qty}</span><button type="button" onClick={() => changeQty(item.productId, 1)}>＋</button></div></div>)}</div> : <Empty message={workspace.language === "bn" ? "বিক্রিতে পণ্য যোগ করুন" : "Add a product to the sale"} />}<label className="retail-field">{t.customer}<select value={saleCustomer} onChange={(event) => setSaleCustomer(event.target.value)}><option value="">{workspace.language === "bn" ? "ওয়াক-ইন কাস্টমার" : "Walk-in customer"}</option>{workspace.customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label><label className="retail-field">{t.payment}<select value={payment} onChange={(event) => setPayment(event.target.value)}><option>Cash</option><option>bKash</option><option>Nagad</option><option>Bank / card</option></select></label><div className="retail-total-row"><span>{t.subtotal}</span><strong>{money(cart.reduce((sum, item) => sum + item.price * item.qty, 0), workspace.language)}</strong></div><div className="retail-total-row grand"><span>{t.total}</span><strong>{money(cart.reduce((sum, item) => sum + item.price * item.qty, 0), workspace.language)}</strong></div><button type="button" className="retail-button full" disabled={!cart.length} onClick={() => setSaleConfirmOpen(true)}>{t.checkout}</button><small className="retail-muted-note">{t.approvalNote}</small></div></div></section>}
         {section === "inventory" && <section className="retail-page-section"><PageHeading eyebrow="CATALOGUE" title={nav[2][workspace.language]} description={workspace.language === "bn" ? "পণ্য ও স্টকের মাত্রা পরিচালনা করুন।" : "Manage your product catalogue and stock levels."} action={<button className="retail-button" onClick={() => setModal("product")}>＋ {t.addProduct}</button>} /><div className="retail-card"><div className="retail-table-toolbar"><span>{workspace.products.length} {t.products.toLowerCase()}</span><input className="retail-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} /></div>{filteredProducts.length ? <DataTable headers={[t.name, t.sku, t.category, t.price, t.cost, t.stock, t.status, workspace.language === "bn" ? "স্টক যোগ" : "Receive stock", workspace.language === "bn" ? "অ্যাকশন" : "Actions"]} rows={filteredProducts.map((product) => [product.name, product.sku || "—", product.category, money(product.price, workspace.language), money(product.cost, workspace.language), String(product.stock), <Status key={product.id} status={product.stock === 0 ? "Out of stock" : product.stock <= product.reorder ? "Low stock" : "Healthy"} />, <button key={`${product.id}-restock`} type="button" className="retail-text-button" onClick={() => setRestockId(product.id)}>＋ {workspace.language === "bn" ? "যোগ" : "Restock"}</button>, <button key={`${product.id}-delete`} type="button" className="retail-text-button" onClick={() => removeProduct(product.id)}>{workspace.language === "bn" ? "মুছুন" : "Delete"}</button>])} /> : <Empty message={t.empty} action={<button type="button" className="retail-text-button" onClick={() => setModal("product")}>{t.addProduct} +</button>} />}</div></section>}
-        {section === "orders" && <section className="retail-page-section"><PageHeading eyebrow="FULFILMENT" title={t.recentOrders} description={workspace.language === "bn" ? "POS বিক্রি ও ডেলিভারি অর্ডার পরিচালনা করুন।" : "Record delivery orders and manage fulfilment."} action={<button className="retail-button" onClick={() => setModal("order")}>＋ {workspace.language === "bn" ? "নতুন অর্ডার" : "New order"}</button>} /><div className="retail-card"><div className="retail-table-toolbar"><span>{workspace.orders.length} {t.orders.toLowerCase()}</span><select className="retail-filter" value={orderFilter} onChange={(event) => setOrderFilter(event.target.value)}>{["All", "New", "Processing", "Ready", "Delivered", "Cancelled"].map((status) => <option key={status}>{status}</option>)}</select></div>{filteredOrders.length ? <DataTable headers={[t.order, t.customer, t.products, t.amount, t.payment, t.status, t.orderStatus]} rows={filteredOrders.map((order) => [order.id, order.customer, order.lines.map((line) => `${line.name} ×${line.qty}`).join(", "), money(order.total, workspace.language), order.payment, <Status key={`${order.id}-s`} status={order.status} />, <select key={`${order.id}-select`} className="retail-filter" value={order.status} disabled={order.status === "Delivered" || order.status === "Cancelled"} onChange={(event) => updateOrder(order.id, event.target.value as Order["status"])}>{["New", "Processing", "Ready", "Delivered", "Cancelled"].map((status) => <option key={status}>{status}</option>)}</select>])} /> : <Empty message={t.noOrders} />}</div></section>}
+        {section === "orders" && <section className="retail-page-section">
+          <PageHeading eyebrow="FULFILMENT" title={t.recentOrders}
+            description={workspace.language === "bn" ? "POS বিক্রি ও ডেলিভারি অর্ডার পরিচালনা করুন।" : "Record delivery orders and manage fulfilment."}
+            action={<button className="retail-button" onClick={() => setModal("order")}>＋ {workspace.language === "bn" ? "নতুন অর্ডার" : "New order"}</button>} />
+          <div className="retail-card">
+            <div className="retail-table-toolbar"><span>{workspace.orders.length} {t.orders.toLowerCase()}</span>
+              <select className="retail-filter" value={orderFilter} onChange={(event) => setOrderFilter(event.target.value)}>
+                {["All", "New", "Processing", "Ready", "Delivered", "Cancelled"].map((status) => <option key={status}>{status}</option>)}
+              </select>
+            </div>
+            {filteredOrders.length ? <DataTable
+              headers={[t.order, t.customer, t.products, t.amount, t.payment, t.status, t.orderStatus]}
+              rows={filteredOrders.map((order) => {
+                const state = orderPaymentStatus(order);
+                const stateLabel = workspace.language === "bn"
+                  ? state === "Paid" ? "পরিশোধিত" : state === "Partial" ? "আংশিক" : "বাকি"
+                  : state === "Paid" ? "Paid" : state === "Partial" ? "Partial" : "Unpaid";
+                const paymentPending = workspace.entries.some((entry) => entry.orderId === order.id && entry.settlementFor === "order" && entry.status === "Pending");
+                return [
+                  order.id,
+                  order.customer,
+                  order.lines.map((line) => `${line.name} ×${line.qty}`).join(", "),
+                  money(order.total, workspace.language),
+                  <span key={`${order.id}-payment`}>{order.payment} · <Status status={stateLabel} /></span>,
+                  <Status key={`${order.id}-s`} status={order.status} />,
+                  order.status === "Delivered" && state !== "Paid"
+                    ? <button key={`${order.id}-payment-action`} type="button" className="retail-button secondary small" disabled={paymentPending} onClick={() => setPaymentOrderId(order.id)}>
+                        {paymentPending ? (workspace.language === "bn" ? "পর্যালোচনায়" : "In review") : (workspace.language === "bn" ? "পেমেন্ট রেকর্ড" : "Record payment")}
+                      </button>
+                    : <select key={`${order.id}-select`} className="retail-filter" value={order.status} disabled={order.status === "Delivered" || order.status === "Cancelled"} onChange={(event) => updateOrder(order.id, event.target.value as Order["status"])}>
+                        {["New", "Processing", "Ready", "Delivered", "Cancelled"].map((status) => <option key={status}>{status}</option>)}
+                      </select>,
+                ];
+              })}
+            /> : <Empty message={t.noOrders} />}
+          </div>
+        </section>}
         {section === "customers" && <section className="retail-page-section"><PageHeading eyebrow="RELATIONSHIPS" title={nav[4][workspace.language]} description={workspace.language === "bn" ? "কাস্টমার ও তাদের কেনাকাটার সারাংশ।" : "A simple customer book with purchase summaries."} action={<button className="retail-button" onClick={() => setModal("customer")}>＋ {t.addCustomer}</button>} /><div className="retail-card"><div className="retail-table-toolbar"><span>{workspace.customers.length} {nav[4][workspace.language].toLowerCase()}</span><input className="retail-search" value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder={workspace.language === "bn" ? "নাম বা ফোন খুঁজুন…" : "Search name or phone…"} /></div>{filteredCustomers.length ? <DataTable headers={[t.name, t.phone, t.visits, t.spend, t.dueAmount]} rows={filteredCustomers.map((customer) => [customer.name, customer.phone || "—", String(customer.visits), money(customer.spend, workspace.language), money(customer.due, workspace.language)])} /> : <Empty message={t.empty} action={<button type="button" className="retail-text-button" onClick={() => setModal("customer")}>{t.addCustomer} +</button>} />}<p className="retail-muted-note">{t.phoneHint}</p></div></section>}
         {section === "accounts" && <section className="retail-page-section"><PageHeading eyebrow="BOOKKEEPING" title={nav[5][workspace.language]} description={workspace.language === "bn" ? "রেকর্ডকৃত বিক্রি, আয় ও খরচের সারাংশ।" : "A simple view of recorded sales, income and expenses."} action={<button className="retail-button" onClick={() => setModal("entry")}>＋ {t.recordExpense}</button>} /><div className="retail-metrics compact"><Metric label={t.gross} value={money(totalSales, workspace.language)} icon="৳" detail={workspace.language === "bn" ? "রেকর্ডকৃত অর্ডার" : "Recorded orders"} /><Metric label={t.margin} value={money(margin, workspace.language)} icon="↗" detail={workspace.language === "bn" ? "পণ্যের ক্রয়মূল্য জানা থাকলে" : "Where product costs are known"} /><Metric label={t.due} value={money(totalDue, workspace.language)} icon="◷" detail={workspace.customers.length + " customers"} /></div><div className="retail-card"><div className="retail-card-heading"><div><span className="retail-eyebrow">{t.weekly}</span><h2>{nav[5][workspace.language]}</h2></div></div>{workspace.entries.length ? <DataTable headers={[t.title, t.type, t.amount, t.status, t.order]} rows={workspace.entries.map((entry) => [entry.title, entry.type, money(entry.amount, workspace.language), <Status key={entry.id} status={entry.status} />, entry.createdAt ? new Date(entry.createdAt).toLocaleDateString(workspace.language === "bn" ? "bn-BD" : "en-BD") : "—"])} /> : <Empty message={t.empty} />}<p className="retail-muted-note">{t.accountNote}</p></div></section>}
-        {section === "approvals" && <section className="retail-page-section"><PageHeading eyebrow="HUMAN REVIEW" title={t.needsReview} description={t.approvalNote} /><div className="retail-card">{pending.length ? <div className="retail-list">{pending.map((entry) => <div key={entry.id} className="retail-approval-row"><span className="retail-row-icon amber">৳</span><span className="retail-row-copy"><strong>{entry.title}</strong><small>{entry.type} · {new Date(entry.createdAt).toLocaleString(workspace.language === "bn" ? "bn-BD" : "en-BD")}</small></span><strong>{money(entry.amount, workspace.language)}</strong><button className="retail-button small" onClick={() => decideEntry(entry.id, "Approved")}>{t.approve}</button><button className="retail-button secondary small" onClick={() => decideEntry(entry.id, "Dismissed")}>{t.dismiss}</button></div>)}</div> : <Empty message={t.noReview} />}</div></section>}
+        {section === "approvals" && <section className="retail-page-section"><PageHeading eyebrow="HUMAN REVIEW" title={t.needsReview} description={t.approvalNote} /><div className="retail-card">{pending.length ? <div className="retail-list">{pending.map((entry) => <div key={entry.id} className="retail-approval-row"><span className="retail-row-icon amber">৳</span><span className="retail-row-copy"><strong>{entry.title}</strong><small>{entry.type} · {new Date(entry.createdAt).toLocaleString(workspace.language === "bn" ? "bn-BD" : "en-BD")}</small></span><strong>{money(entry.amount, workspace.language)}</strong><button className="retail-button small" disabled={approvingEntries.has(entry.id)} onClick={() => void decideEntry(entry.id, "Approved")}>{approvingEntries.has(entry.id) ? (workspace.language === "bn" ? "সংরক্ষণ হচ্ছে…" : "Saving…") : t.approve}</button><button className="retail-button secondary small" disabled={approvingEntries.has(entry.id)} onClick={() => void decideEntry(entry.id, "Dismissed")}>{t.dismiss}</button></div>)}</div> : <Empty message={t.noReview} />}</div></section>}
         {section === "brain" && <section className="retail-page-section"><PageHeading eyebrow="JITU AI" title={nav[6][workspace.language]} description={workspace.language === "bn" ? "আপনার সংরক্ষিত ব্যবসার সারাংশের ভিত্তিতে প্রশ্ন করুন।" : "Ask questions grounded in your saved retail workspace."} /><div className="retail-brain-layout"><div className="retail-card retail-chat-card"><div className="retail-brain-heading"><span className="retail-brain-mark">✳</span><div><strong>JITU Business Brain</strong><small>{workspace.language === "bn" ? "শুধু পাঠযোগ্য বিশ্লেষণ · কোনো কাজ নিজে থেকে করবে না" : "Read-only insights · actions always need your approval"}</small></div></div><div className="retail-chat-messages">{brainMessages.length ? brainMessages.map((message, index) => <div key={index} className={`retail-chat-bubble ${message.role}`}>{message.text}</div>) : <div className="retail-brain-empty"><span>✳</span><strong>{t.noData}</strong><small>{workspace.language === "bn" ? "যেমন: কোন পণ্যের স্টক কম?" : "Try: Which products are low on stock?"}</small></div>}{brainLoading && <AiThinkingIndicator label={workspace.language === "bn" ? "আপনার ব্যবসার তথ্য দেখছি" : "Reviewing your business snapshot"} />}</div>{brainError && <p className="retail-error">{brainError}</p>}<form className="retail-chat-form" onSubmit={askBrain}><input value={brainInput} onChange={(event) => setBrainInput(event.target.value)} placeholder={t.ask} maxLength={1200} /><button className="retail-button" aria-busy={brainLoading} disabled={brainLoading}>{t.send} ↑</button></form><p className="retail-muted-note">{t.approvalNote}</p></div><div className="retail-card retail-snapshot"><span className="retail-eyebrow">{workspace.language === "bn" ? "ব্যবসার সারাংশ" : "BUSINESS SNAPSHOT"}</span><h2>{workspace.businessName}</h2><div className="retail-snapshot-row"><span>{t.products}</span><strong>{workspace.products.length}</strong></div><div className="retail-snapshot-row"><span>{t.orders}</span><strong>{workspace.orders.length}</strong></div><div className="retail-snapshot-row"><span>{t.gross}</span><strong>{money(totalSales, workspace.language)}</strong></div><div className="retail-snapshot-row"><span>{t.lowStock}</span><strong>{lowStock.length}</strong></div><div className="retail-snapshot-row"><span>{t.due}</span><strong>{money(totalDue, workspace.language)}</strong></div></div></div></section>}
         {section === "plugins" && <section className="retail-page-section"><PageHeading eyebrow="EXTENSIONS" title={nav[7][workspace.language]} description={t.integrations} /><div className="retail-plugin-grid">{[{ name: "Facebook", detail: "Social publishing & messages", icon: "f" }, { name: "WhatsApp Business", detail: "Customer conversations", icon: "◉" }, { name: "bKash", detail: "Mobile financial services", icon: "৳" }, { name: "Nagad", detail: "Mobile financial services", icon: "৳" }, { name: "Courier services", detail: "Delivery tracking", icon: "↗" }, { name: "Google Sheets", detail: "Export reports", icon: "▦" }].map((plugin) => <div className="retail-card retail-plugin-card" key={plugin.name}><span className="retail-plugin-icon">{plugin.icon}</span><div><strong>{plugin.name}</strong><small>{plugin.detail}</small></div><span className="retail-plugin-status">{workspace.language === "bn" ? "সেটআপ দরকার" : "Setup required"}</span></div>)}</div><Link href="/integrations" className="retail-button secondary">{workspace.language === "bn" ? "বর্তমান সংযোগ দেখুন" : "View available integrations"} ↗</Link><p className="retail-muted-note">{t.integrations}</p></section>}
         {section === "settings" && <section className="retail-page-section"><PageHeading eyebrow="WORKSPACE" title={nav[8][workspace.language]} description={t.privacy} /><form className="retail-card retail-settings-form" onSubmit={saveSettings}><label className="retail-field">{t.business}<input name="business" defaultValue={workspace.businessName} maxLength={100} /></label><label className="retail-field">{t.branch}<input name="branch" defaultValue={workspace.branch} maxLength={100} /></label><label className="retail-field">{t.language}<select name="language" defaultValue={workspace.language}><option value="en">English</option><option value="bn">বাংলা</option></select></label><button className="retail-button">{t.saveSettings}</button><p className="retail-muted-note">{t.sync}: {store.status}. {t.privacy}</p></form></section>}
@@ -296,6 +469,28 @@ export default function RetailWorkspace() {
     {saleConfirmOpen && <div className="retail-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saleSaving) setSaleConfirmOpen(false); }}><div className="retail-modal" role="dialog" aria-modal="true" aria-labelledby="sale-confirm-title"><h2 id="sale-confirm-title">{workspace.language === "bn" ? "বিক্রি নিশ্চিত করুন" : "Confirm sale"}</h2><p className="retail-muted-note">{workspace.language === "bn" ? "নিশ্চিত করলে বিক্রির রেকর্ড তৈরি হবে এবং স্টক কমবে।" : "Confirming records this sale and reduces inventory stock."}</p><div className="retail-total-row grand"><span>{t.total}</span><strong>{money(cart.reduce((sum, item) => sum + item.price * item.qty, 0), workspace.language)}</strong></div><div className="retail-modal-actions"><button type="button" className="retail-button secondary" disabled={saleSaving} onClick={() => setSaleConfirmOpen(false)}>{t.cancel}</button><button type="button" className="retail-button" disabled={saleSaving || !cart.length} onClick={() => void completeSale()}>{saleSaving ? (workspace.language === "bn" ? "সংরক্ষণ হচ্ছে…" : "Saving…") : (workspace.language === "bn" ? "বিক্রি নিশ্চিত করুন" : "Confirm sale")}</button></div></div></div>}
     {deleteProductId && <div className="retail-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !deleteSaving) setDeleteProductId(""); }}><div className="retail-modal" role="dialog" aria-modal="true" aria-labelledby="delete-product-title"><h2 id="delete-product-title">{workspace.language === "bn" ? "পণ্য মুছে ফেলবেন?" : "Delete product?"}</h2><p className="retail-muted-note">{workspace.language === "bn" ? `“${workspace.products.find((item) => item.id === deleteProductId)?.name || ""}” পণ্যটি মুছে ফেলা হবে। এই কাজ ফিরিয়ে আনা যাবে না।` : `“${workspace.products.find((item) => item.id === deleteProductId)?.name || ""}” will be permanently removed. This cannot be undone.`}</p><div className="retail-modal-actions"><button type="button" className="retail-button secondary" disabled={deleteSaving} onClick={() => setDeleteProductId("")}>{t.cancel}</button><button type="button" className="retail-button" disabled={deleteSaving} onClick={() => void confirmDeleteProduct()}>{deleteSaving ? (workspace.language === "bn" ? "মুছে ফেলা হচ্ছে…" : "Deleting…") : (workspace.language === "bn" ? "হ্যাঁ, মুছে ফেলুন" : "Yes, delete")}</button></div></div></div>}
     {restockId && <div className="retail-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setRestockId(""); }}><div className="retail-modal"><button type="button" className="retail-modal-close" onClick={() => setRestockId("")}>×</button><h2>{workspace.language === "bn" ? "স্টক যোগ করুন" : "Receive stock"}</h2><p className="retail-muted-note">{workspace.products.find((item) => item.id === restockId)?.name}</p><form onSubmit={restockProduct}><label className="retail-field">{workspace.language === "bn" ? "যোগ হওয়া পরিমাণ" : "Quantity received"}<input name="quantity" type="number" min="1" step="1" required autoFocus /></label><div className="retail-modal-actions"><button type="button" className="retail-button secondary" onClick={() => setRestockId("")}>{t.cancel}</button><button className="retail-button">{t.save}</button></div></form></div></div>}
+    {paymentOrderId && (() => {
+      const order = workspace.orders.find((item) => item.id === paymentOrderId);
+      if (!order) return null;
+      const remaining = Math.max(0, order.total - orderPaidAmount(order));
+      return <div className="retail-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !paymentSaving) setPaymentOrderId(""); }}>
+        <div className="retail-modal" role="dialog" aria-modal="true" aria-labelledby="payment-record-title" aria-describedby="payment-record-note">
+          <button type="button" className="retail-modal-close" disabled={paymentSaving} onClick={() => setPaymentOrderId("")}>×</button>
+          <h2 id="payment-record-title">{workspace.language === "bn" ? "পেমেন্ট রেকর্ড করুন" : "Record a customer payment"}</h2>
+          <p className="retail-muted-note">{order.id} · {order.customer}</p>
+          <div className="retail-total-row grand"><span>{workspace.language === "bn" ? "বাকি" : "Remaining due"}</span><strong>{money(remaining, workspace.language)}</strong></div>
+          <p id="payment-record-note" className="retail-muted-note">{workspace.language === "bn" ? "এটি আগে পাওয়া পেমেন্টের হিসাব। কোনো টাকা পাঠানো হবে না; অনুমোদনের পর বাকি কমবে।" : "This records money already received. No funds are transferred; the customer due changes only after approval."}</p>
+          <form onSubmit={recordOrderPayment}>
+            <label className="retail-field">{t.amount}<input name="amount" type="number" min="0.01" step="0.01" max={remaining} defaultValue={remaining.toFixed(2)} required autoFocus /></label>
+            <label className="retail-field">{t.payment}<select name="paymentMethod" defaultValue="Cash"><option value="Cash">{t.cash}</option><option value="bKash">{t.bkash}</option><option value="Nagad">{t.nagad}</option><option value="Bank / card">{t.bank}</option></select></label>
+            <div className="retail-modal-actions">
+              <button type="button" className="retail-button secondary" disabled={paymentSaving} onClick={() => setPaymentOrderId("")}>{t.cancel}</button>
+              <button type="submit" className="retail-button" aria-busy={paymentSaving} disabled={paymentSaving || remaining <= 0}>{paymentSaving ? (workspace.language === "bn" ? "সংরক্ষণ হচ্ছে…" : "Saving…") : (workspace.language === "bn" ? "পর্যালোচনায় জমা" : "Submit for review")}</button>
+            </div>
+          </form>
+        </div>
+      </div>;
+    })()}
     {modal && <div className="retail-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setModal(""); }}><div className="retail-modal"><button type="button" className="retail-modal-close" onClick={() => setModal("")}>×</button><h2>{modal === "order" ? (workspace.language === "bn" ? "নতুন ডেলিভারি অর্ডার" : "New delivery order") : modal === "business" ? (workspace.language === "bn" ? "নতুন ব্যবসা" : "Add a business") : modal === "product" ? t.addProduct : modal === "customer" ? t.addCustomer : t.recordExpense}</h2>{modal === "order" && <form onSubmit={submitOrder}><label className="retail-field">{t.customer}<select name="customerId" required><option value="">{workspace.language === "bn" ? "কাস্টমার নির্বাচন করুন" : "Select customer"}</option>{workspace.customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label><label className="retail-field">{t.products}<select name="productId" required>{workspace.products.filter((product) => product.stock > 0).map((product) => <option key={product.id} value={product.id}>{product.name} · {money(product.price, workspace.language)} · {t.stock} {product.stock}</option>)}</select></label><label className="retail-field">{workspace.language === "bn" ? "পরিমাণ" : "Quantity"}<input name="quantity" type="number" min="1" defaultValue="1" required /></label><p className="retail-muted-note">{workspace.language === "bn" ? "অর্ডার নিশ্চিত করলে পণ্যটি স্টক থেকে সংরক্ষিত হবে। ডেলিভারি বা বাতিল আলাদাভাবে নিশ্চিত করতে হবে।" : "Confirming the order reserves stock. Delivery or cancellation requires a separate confirmation."}</p><div className="retail-modal-actions"><button type="button" className="retail-button secondary" onClick={() => setModal("")}>{t.cancel}</button><button className="retail-button">{workspace.language === "bn" ? "অর্ডার তৈরি করুন" : "Create order"}</button></div></form>}{modal === "business" && <form onSubmit={submitBusiness}><label className="retail-field">{workspace.language === "bn" ? "ব্যবসার নাম" : "Business name"}<input name="business" required maxLength={100} /></label><label className="retail-field">{workspace.language === "bn" ? "প্রধান শাখা" : "Main branch"}<input name="branch" maxLength={100} /></label><div className="retail-modal-actions"><button type="button" className="retail-button secondary" onClick={() => setModal("")}>{t.cancel}</button><button className="retail-button">{workspace.language === "bn" ? "ব্যবসা তৈরি করুন" : "Create business"}</button></div></form>}{modal === "product" && <form onSubmit={submitProduct}><label className="retail-field">{t.name}<input name="name" required maxLength={120} /></label><label className="retail-field">{t.sku}<input name="sku" maxLength={60} /></label><label className="retail-field">{t.category}<input name="category" defaultValue="General" maxLength={60} /></label><div className="retail-form-two"><label className="retail-field">{t.price}<input name="price" type="number" min="1" step="0.01" required /></label><label className="retail-field">{t.cost}<input name="cost" type="number" min="0" step="0.01" defaultValue="0" /></label></div><div className="retail-form-two"><label className="retail-field">{t.stock}<input name="stock" type="number" min="0" step="1" defaultValue="0" /></label><label className="retail-field">{t.reorder}<input name="reorder" type="number" min="0" step="1" defaultValue="3" /></label></div><div className="retail-modal-actions"><button type="button" className="retail-button secondary" onClick={() => setModal("")}>{t.cancel}</button><button className="retail-button">{t.save}</button></div></form>}{modal === "customer" && <form onSubmit={submitCustomer}><label className="retail-field">{t.name}<input name="name" required maxLength={120} /></label><label className="retail-field">{t.phone}<input name="phone" type="tel" maxLength={32} /></label><p className="retail-muted-note">{t.phoneHint}</p><div className="retail-modal-actions"><button type="button" className="retail-button secondary" onClick={() => setModal("")}>{t.cancel}</button><button className="retail-button">{t.save}</button></div></form>}{modal === "entry" && <form onSubmit={submitEntry}><label className="retail-field">{t.title}<input name="title" required maxLength={160} /></label><label className="retail-field">{t.type}<select name="type"><option value="Expense">{t.expense}</option><option value="Income">{t.income}</option><option value="Due">{t.dueType}</option></select></label><label className="retail-field">{t.customer}<select name="customerId"><option value="">{workspace.language === "bn" ? "সাধারণ / নির্দিষ্ট নয়" : "General / unassigned"}</option>{workspace.customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label><label className="retail-field">{t.amount}<input name="amount" type="number" min="1" step="0.01" required /></label><p className="retail-muted-note">{t.accountNote}</p><div className="retail-modal-actions"><button type="button" className="retail-button secondary" onClick={() => setModal("")}>{t.cancel}</button><button className="retail-button">{t.submit}</button></div></form>}</div></div>}
   </main>;
 }
@@ -303,5 +498,5 @@ export default function RetailWorkspace() {
 function Metric({ label, value, icon, detail }: { label: string; value: string; icon: string; detail: string }) { return <div className="retail-metric"><span className="retail-metric-icon">{icon}</span><div><small>{label}</small><strong>{value}</strong><span>{detail}</span></div></div>; }
 function PageHeading({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) { return <div className="retail-page-heading"><div><span className="retail-eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div>{action}</div>; }
 function Empty({ message, action }: { message: string; action?: ReactNode }) { return <div className="retail-empty-state"><span>—</span><p>{message}</p>{action}</div>; }
-function Status({ status }: { status: string }) { const tone = status === "Delivered" || status === "Approved" || status === "Healthy" ? "green" : status === "Cancelled" || status === "Dismissed" || status === "Out of stock" ? "red" : "amber"; return <span className={`retail-status ${tone}`}>{status}</span>; }
+function Status({ status }: { status: string }) { const tone = status === "Delivered" || status === "Approved" || status === "Healthy" || status === "Paid" ? "green" : status === "Cancelled" || status === "Dismissed" || status === "Out of stock" ? "red" : "amber"; return <span className={`retail-status ${tone}`}>{status}</span>; }
 function DataTable({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) { return <div className="retail-table-wrap"><table className="retail-table"><thead><tr>{headers.map((header, index) => <th key={index}>{header}</th>)}</tr></thead><tbody>{rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody></table></div>; }
