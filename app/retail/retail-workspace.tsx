@@ -76,10 +76,18 @@ export default function RetailWorkspace() {
   }, [store.items, store.status, workspace.id]);
 
   async function persist(next: Workspace) {
-    setWorkspace(next);
-    window.localStorage.setItem("jitu-retail-active-business", next.id);
-    if (store.items.some((item) => item.id === next.id)) await store.update(next.id, next);
-    else await store.add(next);
+    const result = store.items.some((item) => item.id === next.id)
+      ? await store.update(next.id, next)
+      : await store.add(next);
+    if (result.localSaved || result.cloudSynced) {
+      setWorkspace(next);
+      try {
+        window.localStorage.setItem("jitu-retail-active-business", next.id);
+      } catch {
+        // The active business hint is optional; the workspace save result is authoritative.
+      }
+    }
+    return result;
   }
   function notify(message: string) { setNotice(message); window.setTimeout(() => setNotice(""), 2800); }
   const pending = workspace.entries.filter((entry) => entry.status === "Pending");
@@ -150,8 +158,16 @@ export default function RetailWorkspace() {
       const order: Order = { id: makeId("SALE"), customer: customer?.name || (workspace.language === "bn" ? "ওয়াক-ইন কাস্টমার" : "Walk-in customer"), customerId: customer?.id, lines: cart, total: cart.reduce((sum, item) => sum + item.price * item.qty, 0), status: "Delivered", payment, createdAt: new Date().toISOString() };
       const updatedCustomers = customer ? workspace.customers.map((entry) => entry.id === customer.id ? { ...entry, visits: entry.visits + 1, spend: entry.spend + order.total } : entry) : workspace.customers;
       const saleEntry: Entry = { id: makeId("ACC"), title: "POS sale " + order.id, type: "Income", amount: order.total, status: "Approved", createdAt: order.createdAt };
-      await persist({ ...workspace, orders: [order, ...workspace.orders], entries: [saleEntry, ...workspace.entries], customers: updatedCustomers, products: workspace.products.map((product) => { const line = cart.find((item) => item.productId === product.id); return line ? { ...product, stock: product.stock - line.qty } : product; }) });
-      setCart([]); setSaleCustomer(""); setSaleConfirmOpen(false); setSection("orders"); notify(t.saleSaved);
+      const saveResult = await persist({ ...workspace, orders: [order, ...workspace.orders], entries: [saleEntry, ...workspace.entries], customers: updatedCustomers, products: workspace.products.map((product) => { const line = cart.find((item) => item.productId === product.id); return line ? { ...product, stock: product.stock - line.qty } : product; }) });
+      if (!saveResult.localSaved && !saveResult.cloudSynced) {
+        throw new Error("The sale could not be saved locally or to the cloud.");
+      }
+      setCart([]); setSaleCustomer(""); setSaleConfirmOpen(false); setSection("orders");
+      notify(saveResult.cloudSynced
+        ? t.saleSaved
+        : workspace.language === "bn"
+          ? "বিক্রি এই ডিভাইসে সংরক্ষিত হয়েছে; ক্লাউড সিঙ্ক অপেক্ষমাণ।"
+          : "Sale saved on this device; cloud sync is pending.");
     } catch {
       notify(workspace.language === "bn" ? "বিক্রি সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।" : "Sale could not be saved. Please try again.");
     } finally {
