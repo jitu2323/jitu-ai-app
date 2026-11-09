@@ -74,7 +74,8 @@ export default function Chat() {
       })
       .then((data) => {
         if (cancelled || !Array.isArray(data.models)) return;
-        const models = data.models.filter((model: unknown): model is AiModel =>
+        const rawModels = data.models as unknown[];
+        const models: AiModel[] = rawModels.filter((model: unknown): model is AiModel =>
           Boolean(model && typeof model === "object" &&
             typeof (model as AiModel).id === "string" &&
             typeof (model as AiModel).displayName === "string")
