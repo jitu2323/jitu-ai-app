@@ -165,130 +165,118 @@ This is a target model, not an instruction to create every table immediately. In
 
 ## 7. Retail MVP release sequence
 
-### Release 0 — Foundation
-- Complete authentication and session verification.
-- Add organization/business/branch model.
-- Add membership and role checks.
-- Resolve existing data ownership and migration history.
-- Create business setup and active-business selection.
+### Release 0 — Foundation (partially implemented)
+- Email/password account signup and login, session cookies, OAuth callback, and password-reset routes are present in main.
+- Google and GitHub OAuth buttons are enabled in the login UI. Facebook account-login is still disabled in the UI; it is separate from Facebook Page Moderator.
+- Per-user records access and local account-scoped cache protections are present.
+- Migration source reconciliation has been completed in PR #37: the two previously missing applied records migration SQL files were restored from the live migration history. Do not replay these migrations against production.
+- Organization/business/branch membership and role-based access are not implemented yet.
 
-### Release 1 — Daily retail operations
-- Product catalogue
-- Inventory and stock movements
-- POS / sales and line items
-- Payments and receipts
-- Customer records
-- Orders and status tracking
-- Basic expenses and customer dues
+### Release 1 — Daily retail operations (first usable slice present)
+- The /retail workspace includes POS, inventory/product management, orders, customers, basic accounts, and a Business Brain entry point.
+- The workspace stores its business payload as a per-user retail_workspace record in the existing JSONB records table. It is not yet a normalized relational retail schema.
+- Product deletion includes safeguards against deleting products with sales/order history.
+- The main dashboard uses the user's existing Orders and Ledger records for its business metrics.
+- Shared staff roles, multi-branch inventory, normalized purchasing, formal double-entry accounting, refunds, and real payment transfers are not complete.
 
-### Release 2 — Business intelligence
-- Dashboard with server-calculated metrics
-- Sales and profit reports
-- Stock alerts and reorder suggestions
-- Customer and product performance
-- Business Brain with grounded read-only tools
+### Release 2 — Business intelligence (partially implemented)
+- Dashboard metrics are grounded in the user's existing records.
+- The Retail Business Brain endpoint reads the selected user's retail_workspace data and is designed for scoped business questions.
+- Continue validating calculations and data coverage before treating the Business Brain as a complete analytics system.
 
-### Release 3 — Controlled actions
-- Approval inbox
-- AI-created drafts and action proposals
-- Permission-checked execution
-- Audit history
+### Release 3 — Controlled actions (partial)
+- POS, order, inventory and moderation actions have explicit user confirmation points.
+- A complete centralized approval inbox, role-aware approval policy and comprehensive audit history are not yet implemented.
 
-### Release 4 — Integrations and expansion
-- Plugin registry and permission model
-- Facebook and WhatsApp channels
-- Courier and payment integrations
-- Supplier, employee and multi-branch features
-- Industry packs
+### Release 4 — Integrations and expansion (partial)
+- Facebook Page Moderator code is present in main, including Page connection, webhook events, AI reply drafts and approval-based actions.
+- Live Meta end-to-end operation, permissions, App Review and a real Page test remain to be verified.
+- A general plugin registry, plugin lifecycle, user-level enable/disable settings and permission scopes are not implemented.
+- WhatsApp, courier, payment-provider and supplier integrations remain future work.
 
-## 8. Read-only audit of the current project (2026-11-08)
+## 8. Read-only audit of the current project (2026-11-09)
 
 ### Repository and deployment
-- Repository: jitu2323/jitu-ai-app
-- Default branch: main
-- Stack: Next.js 16.4.3 App Router, React 19, TypeScript, Tailwind CSS 4, PWA.
-- Existing deployment uses Vercel; production domain is jituai.host.
-- PR #25 is open and unmerged. It contains voice playback, Banglish normalization and Gemini fallback improvements.
-- PR #25 reported Vercel and Netlify preview status checks as successful; browser-level preview verification remains separate.
-- No production deployment, branch merge or environment change was performed during this audit.
+- Repository: jitu2323/jitu-ai-app; default branch: main.
+- Stack: Next.js 16.4.3 App Router, React 19, TypeScript, Tailwind CSS 4 and PWA.
+- Production domain: https://jituai.host (verified on the Vercel project).
+- PR #43 (dashboard workspace redesign) is merged to main. Its production deployment reached Vercel READY and includes the jituai.host alias.
+- PR #42 (login business-intelligence visual) is merged and deployed.
+- PR #37 restored the two missing SQL migration source files using the exact SQL recorded in the linked Supabase migration history. It did not apply any SQL or change production schema/data.
 
 ### Existing app routes and capabilities
 Present in main:
-- AI chat
-- Post Studio
-- Customer Reply Assistant
-- Writing / translation
-- Camera / vision tools
-- Ledger
-- Orders
-- Shop profile
-- Facebook integrations and moderator routes
-- Login, signup, password reset and OAuth callback
-- PWA shell
+- AI chat, Post Studio, customer reply assistant, writing/translation, camera/vision tools and scanner/phone utilities.
+- Ledger, Orders, Shop profile and the Retail workspace at /retail.
+- Retail workspace: POS, product/inventory management, customers, orders, basic accounts and Business Brain entry point.
+- Facebook integration setup at /integrations and Page Moderator inbox at /moderator.
+- Email/password login and signup, password reset flow, OAuth start/session routes and OAuth callback.
+- PWA shell, light/dark theme and responsive dashboard.
 
-Not present as complete business modules:
-- POS / sales
-- Product catalogue UI
-- Inventory management
-- Customer CRM
-- Supplier purchasing
-- Formal accounting and financial statements
-- Employee / HR
-- Business analytics dashboard
-- Automation engine
-- General plugin registry
+Still incomplete:
+- Organization/business/branch membership and role-based access.
+- General plugin registry and plugin settings/permission management.
+- Full historical Messenger inbox and fully reviewed Meta production permissions.
+- Normalized relational inventory, purchasing, sales, payment and accounting domains.
+- Centralized approval center and comprehensive audit log.
+- Employee/HR and multi-branch administration.
 
-The existing Ledger is a simple credit/payment/expense list. Orders are basic records with free-text item descriptions and statuses. These are useful starting points, not a complete POS or accounting system.
+### Current AI and business-data architecture
+- Gemini calls run server-side.
+- The dashboard derives metrics from the signed-in user's existing Orders and Ledger records.
+- The Retail Business Brain route retrieves the selected user's retail_workspace record; it is not an unrestricted database or SQL agent.
+- Retail workspace data is currently persisted as JSON in the generic records table, not in a full normalized retail schema.
+- Continue to require human approval for customer-facing, financial, destructive and other sensitive actions.
 
-### Current AI architecture
-- Chat requests use a generic small-business system prompt.
-- The chat endpoint does not retrieve the user's ledger, orders, products or shop records as Business Brain context.
-- The chat endpoint has no validated business-action tool layer or approval workflow.
-- Chat messages are held in client component state; persistent conversation storage was not found in the inspected path.
-- Gemini calls are server-side and use a primary/fallback model helper.
+### Current authentication observations
+- Main contains email/password signup/login, server-verified session handling, logout, password reset request and password update routes.
+- Google and GitHub OAuth are enabled in the login UI.
+- The production Google OAuth start endpoint returned a redirect to the Supabase Auth authorize endpoint. This verifies the redirect route only, not a successful provider callback or complete sign-in.
+- The production Facebook OAuth start endpoint also returned a Supabase authorize redirect, but the Facebook account-login button remains disabled in the UI and the provider's live Supabase/Meta configuration has not been verified.
+- Facebook Page connection is a separate integration from Facebook account login.
+- Do not mark authentication fully verified until email confirmation, password recovery, Google login, and any enabled social providers have been tested end to end with a test account.
 
-### Current persistence and tenancy
-- Supabase project is active.
-- Current public tables: records, facebook_connections, facebook_events.
-- records uses a generic JSONB data column and kind values including ledger, orders, shop and products.
-- records has RLS enabled and authenticated-user policies for SELECT, INSERT, UPDATE and DELETE.
-- Existing records table has 3 rows; 2 legacy rows have NULL user_id (one orders row and one shop row). Do not automatically assign these rows to an account without confirming ownership.
-- There is no organizations/businesses/branches/memberships schema yet.
-- Facebook tables have RLS enabled and no client policies. Current server routes use the server-side Supabase key and explicitly filter Facebook records by app_user_id/page ownership. Keep these tables server-only unless a deliberate RLS policy design is introduced.
+### Current Facebook Page Moderator observations
+- Main contains the Facebook OAuth/Page selection, token encryption, webhook ingestion, inbox, AI draft and approval-based action routes.
+- Vercel Production has entries for the Meta app ID, OAuth callback, canonical app URL, encryption key, webhook verification token and Meta secret. Secret values are intentionally not exposed during this audit; their validity and Meta-side configuration are not proven by the presence of environment-variable entries.
+- The configured production callback is https://jituai.host/api/facebook/callback; the webhook endpoint is https://jituai.host/api/facebook/webhook.
+- Supabase currently reports zero rows in facebook_connections and facebook_events; no successful Page connection or live event test has been confirmed.
+- Drafts are not auto-sent. Replies, hide and delete actions require human approval; delete requires confirmation.
+- The inbox contains webhook events and is not a complete historical Messenger inbox.
 
-### Authentication observations
-- Main contains email/password signup and login, session cookie handling, password reset routes and an OAuth callback.
-- OAuth UI currently marks Google and GitHub as enabled; Facebook account sign-in is disabled in the UI.
-- Code support does not prove that every provider's Supabase dashboard configuration and live end-to-end flow have been tested.
-- Preview currently needs its own correct Supabase environment configuration; never copy production secrets into preview without explicit authorization.
+### Current Supabase state and security observations
+- Project: JITU-AI; ref: fdvjbyrjftwzoxqnzpcx; status: ACTIVE_HEALTHY.
+- Public tables: records, facebook_connections, facebook_events. RLS is enabled on all three.
+- records has 5 rows; 2 have NULL user_id. Do not infer ownership or assign these legacy rows without the owner's explicit confirmation.
+- Production migration history contains five entries. All five now have source files in the repository after PR #37. The two records migrations are already applied; never manually replay them.
+- Facebook tables have RLS enabled with no browser policies. This matches the current server-only access design, where server routes use the server-side Supabase key and must enforce authenticated app-user and Page ownership filters.
+- Supabase Security Advisor reports leaked-password protection disabled. The application has its own compromised-password checks in signup and password-update routes, but the built-in Supabase Auth setting should still be reviewed.
+- Performance Advisor currently reports several unused indexes. With very low row counts and no confirmed Facebook traffic, do not remove indexes based only on this early signal.
 
-### Database and security audit observations
-- Supabase migration history contains five entries.
-- The repository currently contains only three SQL migration files under supabase/migrations.
-- Two migration-history entries are absent from the repository:
-  - secure_records_per_user_access
-  - restore_records_primary_key_and_clean_index
-- Reconcile this migration-history drift before adding new production schema migrations.
-- Supabase security advisor reports leaked-password protection disabled. The application has a separate compromised-password check, but the built-in Supabase setting should be reviewed.
-- Advisor reports RLS enabled with no policies on the two Facebook tables. This is currently consistent with the documented server-only access model; verify server-side ownership filters remain mandatory.
+### Open architecture proposals
+- PR #30 documents the multi-business foundation.
+- PR #31 contains a proposal-only organization/business/branch schema and migration-history audit.
+- These remain drafts. No organization/business/branch schema has been applied.
+- PR #37 resolved the two missing migration source files noted by the older PR #31 audit. The remaining blocker is safe migration replay/testing and a reviewed rollout plan; the project's current Free plan does not provide the disposable Supabase Branching environment expected by the proposal.
+- Do not merge or apply the multi-business schema proposal until it has been tested in an isolated PostgreSQL environment and the production migration/rollback plan is reviewed.
 
 ## 9. Immediate engineering priorities
 
-1. Reconcile database migration history with version-controlled SQL files.
-2. Verify authentication and preview environment configuration without exposing or copying secrets.
-3. Decide and document the safe treatment of the two legacy records with NULL user_id.
-4. Design the organization/business/branch and membership model.
-5. Implement business setup and active-business context.
-6. Replace generic JSON-only storage for new financial and inventory workflows with normalized, relational records.
-7. Build the first end-to-end retail slice: product → stock → sale → payment → customer/order → report.
-8. Add Business Brain read-only tools only after business scoping and data integrity are in place.
+1. Complete end-to-end authentication tests with a dedicated test account: email confirmation, password recovery, Google OAuth, and session refresh/logout.
+2. Verify Supabase Facebook Auth provider configuration before enabling Facebook account login in the UI.
+3. Complete the Meta Page Moderator production test with a test Page, webhook verification, Page selection, event receipt, AI draft and each approval-based action.
+4. Build a real plugin registry only after defining plugin identity, per-user settings, permission scopes, server-side enforcement and audit behavior. Do not ship decorative enable/disable toggles.
+5. Continue the multi-business foundation only after testing the proposal against the restored migration history in an isolated PostgreSQL environment.
+6. Decide the safe treatment of the two legacy records rows with NULL user_id; preserve them until ownership is explicitly confirmed.
+7. Evolve retail JSON records into normalized relational data in small, reversible slices, beginning with product → stock movement → sale → payment.
+8. Add Business Brain capabilities only when they can retrieve correctly scoped data and return server-computed figures.
 
 ## 10. Non-negotiable change controls
 
-- Work on feature branches.
-- Do not merge PRs without explicit approval.
-- Do not deploy to production without explicit approval.
-- Do not change production environment variables or billing settings without explicit approval.
-- Do not run migrations against production until SQL is reviewed and a backup/rollback plan is understood.
+- Work on feature branches and open pull requests for review.
+- Do not merge a pull request or deploy to production without explicit approval.
+- Do not change production environment variables, Meta credentials, Supabase schema/data or billing settings without explicit approval.
+- Do not replay migrations that are already recorded as applied.
+- Do not infer ownership of legacy NULL-user records.
 - Never log access tokens, customer private data or API keys.
 - Verify every feature with tests and a read-back check.
