@@ -1347,3 +1347,8 @@ html[data-theme="dark"] .retail-chat-card .ai-thinking-indicator { color:#bdc9d6
   .dashboard-shortcut,.dashboard-tool-link,.dashboard-ai-prompt,.dashboard-metric-card { transition:none!important; }
   .dashboard-shortcut:hover,.dashboard-ai-prompt:hover,.dashboard-metric-card:hover { transform:none!important; }
 }
+
+.retail-stock-increase { color:#41805d; }
+.retail-stock-decrease { color:#a46822; }
+html[data-theme="dark"] .retail-stock-increase { color:#a9d3b7; }
+html[data-theme="dark"] .retail-stock-decrease { color:#e0bf91; }
