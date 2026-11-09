@@ -432,6 +432,7 @@ export default function Chat() {
         <button
           className="rounded-xl bg-blue-600 px-5 py-2 text-white disabled:opacity-50"
           onClick={() => sendText(input)}
+          aria-busy={loading}
           disabled={loading}
         >
           Send

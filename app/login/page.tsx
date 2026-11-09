@@ -89,7 +89,7 @@ export default function Login() {
           </button>
         </div>
         <div className="auth-forgot-row"><Link href="/forgot-password">Forgot password?</Link></div>
-        <button className="auth-submit mt-5 w-full rounded-xl p-3 font-bold" disabled={busy} onClick={submit}>
+        <button className="auth-submit mt-5 w-full rounded-xl p-3 font-bold" aria-busy={busy} disabled={busy} onClick={submit}>
           <span>{busy ? "Signing you in…" : "Continue to workspace"}</span><span aria-hidden="true">↗</span>
         </button>
         {error && <p className="mt-3 text-sm text-red-400" role="alert">{error}</p>}

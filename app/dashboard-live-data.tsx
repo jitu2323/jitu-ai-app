@@ -159,7 +159,7 @@ export default function DashboardLiveData() {
 
   return (
     <>
-      <div className="dashboard-metric-grid">
+      <div className="dashboard-metric-grid" aria-busy={loading}>
         {metrics.map((metric) => (
           <article className="dashboard-metric-card" key={metric.label}>
             <div className="metric-card-top">
@@ -172,12 +172,12 @@ export default function DashboardLiveData() {
           </article>
         ))}
       </div>
-      <p className="dashboard-data-note">
+      <p className="dashboard-data-note" role={loading ? "status" : undefined}>
         <span>i</span>
         {signedOut
           ? "Log in to view your private business records."
           : loading
-            ? "Loading your latest business records…"
+            ? "Updating your latest business records…"
             : "Figures are calculated from your saved Orders and Ledger records. Order value is not the same as confirmed cash revenue."}
       </p>
 

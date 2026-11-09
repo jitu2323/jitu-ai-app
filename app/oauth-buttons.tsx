@@ -30,9 +30,10 @@ export default function OAuthButtons() {
           type="button"
           disabled={!!busy || !provider.enabled}
           aria-disabled={!provider.enabled}
+          aria-busy={busy === provider.id}
           title={!provider.enabled ? provider.label + " sign-in setup is not complete yet" : undefined}
           onClick={() => start(provider.id)}
-          className="w-full rounded-xl border border-slate-600 p-3 text-sm font-semibold hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="auth-provider-button w-full rounded-xl border border-slate-600 p-3 text-sm font-semibold hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy === provider.id
             ? "Redirecting…"
