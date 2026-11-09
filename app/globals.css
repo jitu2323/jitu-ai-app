@@ -1036,3 +1036,12 @@ html[data-theme="dark"] .retail-modal-close { background:#2a323c; color:#d5deea;
   .chat-model-caption { font-size:7px; }
 }
 @media (prefers-reduced-motion: reduce) { .model-switch-icon { animation:none !important; } }
+
+/* Consistent iconography and active navigation affordance. */
+.sidebar-link-icon svg,.shortcut-icon svg { display:block; flex:0 0 auto; }
+.sidebar-link { border-radius:10px; transition:background .2s ease,color .2s ease,transform .2s ease; }
+.sidebar-link:hover { transform:translateX(2px); }
+.sidebar-link.active { position:relative; background:linear-gradient(100deg,#edf2f7,#f5f7fa); box-shadow:inset 0 0 0 1px rgba(89,112,140,.07); }
+.sidebar-link.active::before { content:""; position:absolute; left:-1rem; top:8px; bottom:8px; width:3px; border-radius:0 4px 4px 0; background:#6f86a2; }
+.shortcut-icon { box-shadow:inset 0 1px rgba(255,255,255,.75),0 5px 12px rgba(38,55,75,.04); }
+@media (prefers-reduced-motion: reduce) { .sidebar-link { transition:none !important; } .sidebar-link:hover { transform:none; } }
