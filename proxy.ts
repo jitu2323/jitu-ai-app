@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/reset", "/api/auth/oauth", "/api/auth/oauth/session", "/api/auth/password", "/auth/callback", "/reset-password", "/privacy", "/terms", "/data-deletion", "/manifest.webmanifest", "/sw.js", "/icon-192.png", "/icon-512.png", "/api/facebook/callback", "/api/facebook/webhook"];
+const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/reset", "/api/auth/oauth", "/api/auth/oauth/session", "/api/auth/password", "/auth/callback", "/reset-password", "/privacy", "/terms", "/data-deletion", "/manifest.webmanifest", "/sw.js", "/icon.svg", "/icon-192.png", "/icon-512.png", "/api/facebook/callback", "/api/facebook/webhook"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -16,7 +16,7 @@ export async function proxy(request: NextRequest) {
 
   // Normalize only trailing forward slashes. The previous escaped-backslash
   // pattern left a trailing slash and produced malformed //auth/v1 URLs.
-  const url = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+  const url = (process.env.SUPABASE_URL || "").replace(/\\/+$/, "");
   const key = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
   if (!url || !key) {
     return pathname.startsWith("/api/")
