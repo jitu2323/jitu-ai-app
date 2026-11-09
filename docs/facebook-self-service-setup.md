@@ -1,35 +1,88 @@
-# JITU AI — self-service Facebook Page connection
+# JITU AI — Facebook Page Moderator setup
 
-## Required Netlify environment variables
+## Production endpoints
 
-- `META_APP_ID`: Meta app ID
-- `META_APP_SECRET`: Meta app secret (server-only)
-- `META_REDIRECT_URI`: exact callback URL: `https://jitu-ai-2323.netlify.app/api/facebook/callback`
-- `META_WEBHOOK_VERIFY_TOKEN`: long random string also entered in Meta Webhooks
-- `NEXT_PUBLIC_APP_URL`: `https://jitu-ai-2323.netlify.app`
-- Set a dedicated random `APP_ENCRYPTION_KEY` in Netlify (server-only) and keep it stable. It encrypts stored Page tokens; changing it later makes existing tokens unreadable and requires reconnecting Pages. `SITE_PASSWORD` is only a temporary fallback if the dedicated key is absent. Never expose either variable to the browser.
+Use the custom production domain for Meta configuration:
 
-## Database
+- App origin: `https://jituai.host`
+- OAuth callback: `https://jituai.host/api/facebook/callback`
+- Webhook callback: `https://jituai.host/api/facebook/webhook`
+- Integration setup UI: `https://jituai.host/integrations`
+- Moderator inbox: `https://jituai.host/moderator`
 
-Run both SQL migrations in order in the JITU AI Supabase SQL Editor:
+Do not use the retired Netlify hostname in Meta settings.
 
-1. `supabase/migrations/202611010001_facebook_connections.sql`
-2. `supabase/migrations/202611010002_facebook_events.sql`
+## Vercel environment variables
 
-The app stores encrypted Page access tokens. RLS is enabled and there are no browser policies; server routes use the server-side Supabase secret key.
+Configure these as server-side Vercel environment variables for Production. Use a separate Meta test app and callback configuration for Preview if Preview testing is needed.
 
-## Meta Developer setup
+- `META_APP_ID`: Meta app ID.
+- `META_APP_SECRET`: Meta app secret; server-only.
+- `META_REDIRECT_URI`: `https://jituai.host/api/facebook/callback`.
+- `META_WEBHOOK_VERIFY_TOKEN`: a long random value that exactly matches the token entered in Meta Webhooks.
+- `NEXT_PUBLIC_APP_URL`: `https://jituai.host`.
+- `APP_ENCRYPTION_KEY`: stable, high-entropy encryption key used to encrypt stored Page access tokens. Keep it unchanged; rotating it without re-encrypting stored tokens makes existing connections unreadable.
+- `GEMINI_API_KEY`: server-side Gemini key used to prepare reply drafts.
+- `GEMINI_MODEL`: optional supported Gemini model override.
 
-1. Create/configure a Meta Business app and add Facebook Login / Pages and Messenger products.
-2. Add the exact OAuth redirect URI above to the Facebook Login valid OAuth redirect URIs.
-3. Configure the Page webhook callback as `https://jitu-ai-2323.netlify.app/api/facebook/webhook`, using the same verify token as `META_WEBHOOK_VERIFY_TOKEN`.
-4. Subscribe to Page fields needed for the product, including `messages`, `messaging_postbacks`, and `feed`.
-5. Configure and request the required access levels for `pages_show_list`, `pages_read_engagement`, `pages_read_user_content`, `pages_messaging`, `pages_manage_metadata`, and `pages_manage_engagement`. Meta App Review / Business Verification may be required before people outside app roles can connect Pages.
+The app also requires its existing Supabase server configuration (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`) and the publishable/anon key used by Supabase Auth. Never expose the Supabase secret key, Meta App Secret, Gemini API key, webhook token, or encryption key in client-side code or a `NEXT_PUBLIC_` variable.
 
-## Current scope
+Do not paste secrets into GitHub, source files, or chat.
 
-This branch implements Facebook OAuth, managed Page selection, encrypted token storage, Page webhook subscription attempt, signature-verified webhook event ingestion, a per-Facebook-user event inbox, Gemini-powered reply drafts, and approval-based actions to send a Messenger reply, reply to a comment, hide a comment, or delete a comment. Drafts are never sent automatically. Actions are restricted to Pages connected by the current Facebook identity and are still subject to Meta permissions, Page task access, App Review, and API availability. The inbox currently displays webhook events; it is not a full historical Messenger conversation browser.
+## Meta Developer configuration
 
-## Moderation workflow and safety\n\n- Review each incoming event in `/moderator`.\n- Use “Generate AI reply draft” to create an editable Gemini draft.\n- Sending a message or replying to a comment requires a separate approval click.\n- Hiding and deleting comments require separate clicks; delete also requires confirmation.\n- Automatic replies and automatic moderation are not implemented.\n- Message send and comment management may fail until Meta grants the required permission and the connected Page role has the necessary task.\n\n## Important tenancy note
+1. Open the Meta app **JITU AI Moderator**.
+2. Add/configure the Facebook Login and Pages/Messenger products required by the moderator.
+3. Add this exact valid OAuth redirect URI: `https://jituai.host/api/facebook/callback`.
+4. Configure the Page webhook callback: `https://jituai.host/api/facebook/webhook`.
+5. Enter the same `META_WEBHOOK_VERIFY_TOKEN` value in Meta Webhooks.
+6. Subscribe to the Page fields required by the app, including `messages`, `messaging_postbacks`, and `feed`.
+7. Request and verify the required permissions: `pages_show_list`, `pages_read_engagement`, `pages_read_user_content`, `pages_messaging`, `pages_manage_metadata`, and `pages_manage_engagement`.
+8. Complete Meta App Review and Business Verification where Meta requires them before allowing users outside the app's roles to connect Pages.
 
-Facebook connections are scoped by the Facebook user ID returned from the OAuth flow and queries are restricted to that user's connected Page IDs. The existing JITU AI app still uses a shared site password for general app access; this is not a full email/password customer-account system. Before offering public multi-tenant SaaS access, replace the shared gate with individual accounts, add account-level authorization for every business data table, and add retention / deletion controls.
+Meta may change permission names, access levels, review requirements, or API behavior. Verify the current requirements in the Meta dashboard before release.
+
+## Database status
+
+The production Supabase project already has these tables and RLS enabled:
+
+- `public.facebook_connections`
+- `public.facebook_events`
+
+Their migrations are already recorded in the production migration history. Do not rerun the initial migrations or create duplicate tables.
+
+The tables intentionally have no browser-facing RLS policies: the app accesses them through server routes using the server-side Supabase secret key. Keep the secret key server-only and preserve the server-side ownership checks.
+
+## User login versus Page connection
+
+These are separate flows:
+
+- **JITU AI account login** authenticates the person with their own JITU AI account.
+- **Facebook Page connection** lets that signed-in user authorize a Page for the Moderator.
+
+Connecting a Page does not sign the person into JITU AI. The server associates a Page connection with the authenticated JITU AI account and the Facebook identity that authorized it.
+
+## Current moderator capabilities
+
+- Facebook OAuth and managed Page selection.
+- Encrypted Page access-token storage.
+- Page webhook subscription attempt and signature-verified webhook event ingestion.
+- Event inbox based on received webhook events.
+- Gemini-powered editable reply drafts.
+- Human-approved Messenger replies and comment replies.
+- Separate hide and delete actions; delete requires confirmation.
+
+Drafts are never sent automatically. No automatic moderation or auto-reply is enabled. The inbox is not a complete historical Messenger inbox. Actions remain subject to Meta permissions, Page task access, app review, and API availability.
+
+## Production verification checklist
+
+- [ ] Confirm all required Vercel Production environment variables are present and current.
+- [ ] Confirm Meta's OAuth redirect and webhook callback use `jituai.host`.
+- [ ] Verify the webhook using Meta's verification request.
+- [ ] Sign in to JITU AI, then connect a test Facebook Page from `/integrations`.
+- [ ] Confirm a test Page event appears in `/moderator`.
+- [ ] Generate a draft and verify it is editable and not sent automatically.
+- [ ] Test each approval-based action only on a test Page with the required permissions.
+- [ ] Confirm disconnecting the Page removes the user's stored connection.
+
+Do not declare the integration production-ready until the real Meta end-to-end test passes.
