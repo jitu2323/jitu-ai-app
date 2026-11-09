@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import type { PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import OAuthButtons from "../oauth-buttons";
 import ModernFlowMark from "../../components/brand/ModernFlowMark";
@@ -13,6 +14,20 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  function tiltLoginCore(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== "mouse") return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width - 0.5) * 6;
+    const y = ((event.clientY - rect.top) / rect.height - 0.5) * 6;
+    event.currentTarget.style.setProperty("--login-pointer-x", `${x.toFixed(2)}deg`);
+    event.currentTarget.style.setProperty("--login-pointer-y", `${y.toFixed(2)}deg`);
+  }
+
+  function resetLoginCore(event: PointerEvent<HTMLDivElement>) {
+    event.currentTarget.style.setProperty("--login-pointer-x", "0deg");
+    event.currentTarget.style.setProperty("--login-pointer-y", "0deg");
+  }
 
   async function submit() {
     if (!email || !password || busy) return;
@@ -46,7 +61,12 @@ export default function Login() {
           <h1>One intelligent workspace.<br /><em>More room to grow.</em></h1>
           <p>Bring customer conversations, daily operations and business decisions into one clear place—with AI that supports your work.</p>
         </div>
-        <div className="login-intelligence-visual" aria-label="JITU AI business capabilities">
+        <div
+          className="login-intelligence-visual"
+          aria-label="JITU AI business capabilities"
+          onPointerMove={tiltLoginCore}
+          onPointerLeave={resetLoginCore}
+        >
           <div className="login-intelligence-grid" aria-hidden="true" />
           <div className="login-intelligence-orbit login-orbit-one" aria-hidden="true" />
           <div className="login-intelligence-orbit login-orbit-two" aria-hidden="true" />

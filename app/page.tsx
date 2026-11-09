@@ -130,7 +130,7 @@ export default function Home() {
                 <Link href="/shop" className="dashboard-secondary-button">{t.setupBusiness}</Link>
               </div>
             </div>
-            <BusinessCoreVisual />
+            <BusinessCoreVisual language={language} />
             <div className="welcome-index"><span>JITU AI</span><span>01 / WORKSPACE</span></div>
           </section>
 
@@ -187,4 +187,3 @@ export default function Home() {
     </main>
   );
 }
-
