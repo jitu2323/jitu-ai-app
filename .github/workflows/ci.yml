@@ -35,6 +35,9 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Verify Business Brain calculations
+        run: npm run test:business-brain
+
       - name: Run ESLint
         run: npm run lint
 

@@ -274,7 +274,7 @@ Still incomplete:
 5. Continue the multi-business foundation only after testing the proposal against the restored migration history in an isolated PostgreSQL environment.
 6. Decide the safe treatment of the two legacy records rows with NULL user_id; preserve them until ownership is explicitly confirmed.
 7. The product → stock movement → sale → payment bookkeeping slice now exists inside JSONB. Normalize it only after validating the proposed schema and rollback plan in isolated PostgreSQL; keep production data and migration history untouched.
-8. Verify Business Brain calculations with a synthetic or dedicated test workspace and a signed-in end-to-end account before expanding question coverage or enabling actions.
+8. Pure Business Brain metrics now have automated synthetic tests for Dhaka-time sales, approval-aware bookkeeping, order balances, customer dues and malformed record shapes. Still verify authenticated API retrieval and Gemini responses with a dedicated signed-in end-to-end account before expanding question coverage or enabling actions.
 
 ## 10. Non-negotiable change controls
 
