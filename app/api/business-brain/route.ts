@@ -1,6 +1,7 @@
 import { rateLimit } from "../../../lib/limit";
 import { generateGeminiContent } from "../../../lib/gemini";
 import { supabaseConfigured, supabaseFetch } from "../../../lib/supabase";
+import { asBusinessRecords, calculateBusinessBrainMetrics, type BusinessRecord } from "../../../lib/business-brain-metrics";
 
 async function authenticatedUserId(request: Request) {
   const raw = request.headers.get("cookie")?.split(";")
@@ -24,29 +25,12 @@ async function authenticatedUserId(request: Request) {
   } catch { return null; }
 }
 
-type BusinessRecord = Record<string, unknown>;
 function finiteAmount(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 function safeText(value: unknown, maxLength = 100) {
   return typeof value === "string" ? value.slice(0, maxLength) : "";
 }
-function dhakaDateKey(value: unknown, monthOnly = false) {
-  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) return "";
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Dhaka",
-    year: "numeric",
-    ...(monthOnly ? {} : { day: "2-digit" }),
-    month: "2-digit",
-  }).format(new Date(value));
-}
-function paidForOrder(order: BusinessRecord) {
-  const total = Math.max(0, finiteAmount(order.total));
-  if (typeof order.paidAmount === "number" && Number.isFinite(order.paidAmount)) return Math.min(total, Math.max(0, order.paidAmount));
-  if (order.paymentStatus === "Unpaid" || order.paymentStatus === "Partial") return 0;
-  return order.payment === "To collect" ? 0 : total;
-}
-
 export async function POST(request: Request) {
   if (!rateLimit(request, "business-brain", 20, 10 * 60 * 1000)) {
     return Response.json({ error: "Too many requests. Please wait a few minutes." }, { status: 429 });
@@ -73,27 +57,14 @@ export async function POST(request: Request) {
   const rawData = rows[0]?.data;
   if (!rawData || typeof rawData !== "object") return Response.json({ error: "Add your first products or sales before asking the Business Brain." }, { status: 409 });
   const source = rawData as Record<string, unknown>;
-  const products = Array.isArray(source.products) ? source.products as BusinessRecord[] : [];
-  const orders = Array.isArray(source.orders) ? source.orders as BusinessRecord[] : [];
-  const customers = Array.isArray(source.customers) ? source.customers as BusinessRecord[] : [];
-  const entries = Array.isArray(source.entries) ? source.entries as BusinessRecord[] : [];
-  const stockMovements = Array.isArray(source.stockMovements) ? source.stockMovements as BusinessRecord[] : [];
+  const products = asBusinessRecords(source.products);
+  const orders = asBusinessRecords(source.orders);
+  const customers = asBusinessRecords(source.customers);
+  const entries = asBusinessRecords(source.entries);
+  const stockMovements = asBusinessRecords(source.stockMovements);
   const snapshotNow = new Date().toISOString();
-  const today = dhakaDateKey(snapshotNow);
-  const currentMonth = dhakaDateKey(snapshotNow, true);
-  const deliveredOrders = orders.filter((order) => order.status === "Delivered");
-  const salesToday = deliveredOrders.filter((order) => dhakaDateKey(order.createdAt) === today);
-  const salesThisMonth = deliveredOrders.filter((order) => dhakaDateKey(order.createdAt, true) === currentMonth);
-  const lowStockProducts = products.filter((product) => finiteAmount(product.stock) <= finiteAmount(product.reorder));
-  const deliveredLines = deliveredOrders.flatMap((order) => Array.isArray(order.lines) ? order.lines as BusinessRecord[] : []);
-  const knownCostLines = deliveredLines.filter((line) => finiteAmount(line.cost) > 0 && finiteAmount(line.qty) > 0);
-  const unassignedDue = entries.filter((entry) => entry.type === "Due" && entry.status === "Approved" && !entry.customerId).reduce((sum, entry) => sum + finiteAmount(entry.amount), 0);
-  const unassignedOrderPayments = entries.filter((entry) => entry.type === "Income" && entry.status === "Approved" && entry.settlementFor === "order" && !entry.customerId).reduce((sum, entry) => sum + finiteAmount(entry.amount), 0);
-  const customerDues = customers.reduce((sum, customer) => sum + Math.max(0, finiteAmount(customer.due)), 0);
-  const deliveredOrderBalance = deliveredOrders.reduce((sum, order) => sum + Math.max(0, finiteAmount(order.total) - paidForOrder(order)), 0);
-  const approvedExpenses = entries.filter((entry) => entry.type === "Expense" && entry.status === "Approved");
-  const approvedIncome = entries.filter((entry) => entry.type === "Income" && entry.status === "Approved");
-  const pendingEntries = entries.filter((entry) => entry.status === "Pending");
+  const metrics = calculateBusinessBrainMetrics({ products, orders, customers, entries, now: snapshotNow });
+  const { today, deliveredOrders, lowStockProducts } = metrics;
   const recentOrders = [...orders].sort((a, b) => safeText(b.createdAt, 40).localeCompare(safeText(a.createdAt, 40))).slice(0, 20);
   const recentEntries = [...entries].sort((a, b) => safeText(b.createdAt, 40).localeCompare(safeText(a.createdAt, 40))).slice(0, 20);
   const recentStockMovements = [...stockMovements].sort((a, b) => safeText(b.createdAt, 40).localeCompare(safeText(a.createdAt, 40))).slice(0, 15);
@@ -103,7 +74,7 @@ export async function POST(request: Request) {
     currency: "BDT (৳)",
     inventory: {
       productCount: products.length,
-      unitsOnHand: products.reduce((sum, product) => sum + Math.max(0, finiteAmount(product.stock)), 0),
+      unitsOnHand: metrics.unitsOnHand,
       lowStockCount: lowStockProducts.length,
       lowStockProducts: lowStockProducts.slice(0, 30).map((product) => ({ name: safeText(product.name, 100), stock: finiteAmount(product.stock), reorderAt: finiteAmount(product.reorder) })),
       productSamples: products.slice(0, 40).map((product) => ({ name: safeText(product.name, 100), category: safeText(product.category, 60), price: finiteAmount(product.price), cost: finiteAmount(product.cost), stock: finiteAmount(product.stock), reorderAt: finiteAmount(product.reorder) })),
@@ -118,17 +89,17 @@ export async function POST(request: Request) {
     },
     salesAndOrders: {
       allOrders: orders.length,
-      openOrders: orders.filter((order) => order.status !== "Delivered" && order.status !== "Cancelled").length,
+      openOrders: metrics.openOrderCount,
       deliveredOrders: deliveredOrders.length,
-      cancelledOrders: orders.filter((order) => order.status === "Cancelled").length,
-      deliveredSalesForOrdersCreatedToday: salesToday.reduce((sum, order) => sum + Math.max(0, finiteAmount(order.total)), 0),
-      deliveredOrdersCreatedToday: salesToday.length,
-      deliveredSalesForOrdersCreatedThisMonth: salesThisMonth.reduce((sum, order) => sum + Math.max(0, finiteAmount(order.total)), 0),
-      deliveredSalesAllTime: deliveredOrders.reduce((sum, order) => sum + Math.max(0, finiteAmount(order.total)), 0),
-      estimatedGrossMarginWhereCostIsKnown: knownCostLines.reduce((sum, line) => sum + (finiteAmount(line.price) - finiteAmount(line.cost)) * finiteAmount(line.qty), 0),
-      deliveredOrderLinesWithUnknownCost: deliveredLines.length - knownCostLines.length,
-      deliveredOrderBalanceOutstanding: deliveredOrderBalance,
-      ordersNeedingCollection: deliveredOrders.filter((order) => finiteAmount(order.total) - paidForOrder(order) > 0.005).length,
+      cancelledOrders: metrics.cancelledOrderCount,
+      deliveredSalesForOrdersCreatedToday: metrics.deliveredSalesForOrdersCreatedToday,
+      deliveredOrdersCreatedToday: metrics.salesToday.length,
+      deliveredSalesForOrdersCreatedThisMonth: metrics.deliveredSalesForOrdersCreatedThisMonth,
+      deliveredSalesAllTime: metrics.deliveredSalesAllTime,
+      estimatedGrossMarginWhereCostIsKnown: metrics.estimatedGrossMarginWhereCostIsKnown,
+      deliveredOrderLinesWithUnknownCost: metrics.deliveredOrdersWithUnknownCost,
+      deliveredOrderBalanceOutstanding: metrics.deliveredOrderBalanceOutstanding,
+      ordersNeedingCollection: metrics.ordersNeedingCollection,
       recentOrders: recentOrders.map((order) => ({
         id: safeText(order.id, 64),
         status: safeText(order.status, 24),
@@ -139,17 +110,17 @@ export async function POST(request: Request) {
     },
     customers: {
       count: customers.length,
-      recordedDues: Math.max(0, customerDues + unassignedDue - unassignedOrderPayments),
+      recordedDues: metrics.recordedDues,
     },
     bookkeeping: {
-      approvedExpenseTotal: approvedExpenses.reduce((sum, entry) => sum + Math.max(0, finiteAmount(entry.amount)), 0),
-      approvedExpensesToday: approvedExpenses.filter((entry) => dhakaDateKey(entry.createdAt) === today).reduce((sum, entry) => sum + Math.max(0, finiteAmount(entry.amount)), 0),
-      approvedExpensesThisMonth: approvedExpenses.filter((entry) => dhakaDateKey(entry.createdAt, true) === currentMonth).reduce((sum, entry) => sum + Math.max(0, finiteAmount(entry.amount)), 0),
-      approvedIncomeRecordsTotal: approvedIncome.reduce((sum, entry) => sum + Math.max(0, finiteAmount(entry.amount)), 0),
-      approvedIncomeRecordsToday: approvedIncome.filter((entry) => dhakaDateKey(entry.createdAt) === today).reduce((sum, entry) => sum + Math.max(0, finiteAmount(entry.amount)), 0),
-      approvedIncomeRecordsThisMonth: approvedIncome.filter((entry) => dhakaDateKey(entry.createdAt, true) === currentMonth).reduce((sum, entry) => sum + Math.max(0, finiteAmount(entry.amount)), 0),
-      pendingApprovalCount: pendingEntries.length,
-      pendingApprovalAmount: pendingEntries.reduce((sum, entry) => sum + Math.max(0, finiteAmount(entry.amount)), 0),
+      approvedExpenseTotal: metrics.approvedExpenseTotal,
+      approvedExpensesToday: metrics.approvedExpensesToday,
+      approvedExpensesThisMonth: metrics.approvedExpensesThisMonth,
+      approvedIncomeRecordsTotal: metrics.approvedIncomeRecordsTotal,
+      approvedIncomeRecordsToday: metrics.approvedIncomeRecordsToday,
+      approvedIncomeRecordsThisMonth: metrics.approvedIncomeRecordsThisMonth,
+      pendingApprovalCount: metrics.pendingApprovalCount,
+      pendingApprovalAmount: metrics.pendingApprovalAmount,
       recentEntries: recentEntries.map((entry) => ({
         type: safeText(entry.type, 16),
         amount: finiteAmount(entry.amount),
