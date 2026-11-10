@@ -123,6 +123,12 @@ export default function RetailDashboardSummary({ language }: { language: Languag
 
   const loading = store.status.toLowerCase().includes("loading") || !todayKey;
   const signedOut = store.status.toLowerCase().includes("log in");
+  const syncStatus = store.status.toLowerCase();
+  const syncLabel = syncStatus.includes("offline")
+    ? copy.offline
+    : syncStatus.includes("waiting") || syncStatus.includes("saved on this device")
+      ? copy.syncPending
+      : copy.synced;
   const branch = workspace?.branch?.trim();
   const businessName = workspace?.businessName?.trim() || (language === "bn" ? "আমার ব্যবসা" : "My Business");
 
@@ -151,11 +157,7 @@ export default function RetailDashboardSummary({ language }: { language: Languag
             </div>
             <span className="retail-dashboard-sync">
               <span className="retail-dashboard-sync-dot" aria-hidden="true" />
-              {store.status.toLowerCase().includes("offline")
-                ? copy.offline
-                : store.status.toLowerCase().includes("waiting")
-                  ? copy.syncPending
-                  : copy.synced}
+              {syncLabel}
             </span>
           </div>
           <div className="retail-dashboard-metrics">
