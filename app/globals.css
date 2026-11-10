@@ -1564,3 +1564,57 @@ html[data-theme="dark"] .dashboard-welcome::after { background:linear-gradient(9
   .dashboard-welcome::after { animation:none !important; }
   .auth-showcase::before,.auth-showcase::after,.dashboard-welcome::after { opacity:0 !important; }
 }
+
+/* Retail dashboard snapshot */
+.retail-dashboard-section { margin-top:1.25rem; }
+.retail-dashboard-card { overflow:hidden; border:1px solid #e4e9ef; border-radius:15px; background:linear-gradient(118deg,#fff 0%,#fcfdfe 60%,#f5f8fb 100%); box-shadow:0 8px 28px rgba(31,45,63,.035); }
+.retail-dashboard-business { display:flex; align-items:center; gap:.72rem; min-width:0; padding:1rem 1.1rem; border-bottom:1px solid #e9edf1; }
+.retail-dashboard-store-mark { display:grid; flex:0 0 36px; width:36px; height:36px; place-items:center; border:1px solid #e2e9f0; border-radius:11px; color:#5a718e; background:#f0f4f8; font-size:1.05rem; }
+.retail-dashboard-business-copy { display:grid; min-width:0; gap:.15rem; }
+.retail-dashboard-business-copy strong { overflow:hidden; color:#34404d; font-size:.75rem; font-weight:780; text-overflow:ellipsis; white-space:nowrap; }
+.retail-dashboard-business-copy span { overflow:hidden; color:#8995a2; font-size:.61rem; text-overflow:ellipsis; white-space:nowrap; }
+.retail-dashboard-sync { display:inline-flex; align-items:center; gap:.38rem; margin-left:auto; padding:.4rem .58rem; border:1px solid #e6ebef; border-radius:999px; color:#7d8996; background:rgba(255,255,255,.8); font-size:.54rem; font-weight:700; white-space:nowrap; }
+.retail-dashboard-sync-dot { width:6px; height:6px; border-radius:50%; background:#78a88a; box-shadow:0 0 0 3px rgba(120,168,138,.12); }
+.retail-dashboard-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.65rem; padding:.8rem; }
+.retail-dashboard-metric { display:flex; flex-direction:column; justify-content:center; min-width:0; min-height:94px; padding:.82rem .88rem; border:1px solid #e9edf1; border-radius:11px; background:rgba(255,255,255,.84); }
+.retail-dashboard-metric > span { overflow:hidden; color:#778391; font-size:.61rem; font-weight:680; text-overflow:ellipsis; white-space:nowrap; }
+.retail-dashboard-metric > strong { display:block; overflow:hidden; margin:.37rem 0 .23rem; color:#303945; font-size:clamp(1rem,1.65vw,1.37rem); font-weight:760; letter-spacing:-.045em; line-height:1.15; text-overflow:ellipsis; white-space:nowrap; }
+.retail-dashboard-metric > small { overflow:hidden; color:#9aa4ae; font-size:.53rem; line-height:1.4; text-overflow:ellipsis; white-space:nowrap; }
+.retail-dashboard-metric-sales { border-color:#e0e8f0; background:linear-gradient(145deg,#f4f7fa,#fff); }
+.retail-dashboard-metric-sales > strong { color:#4e6684; }
+.retail-dashboard-footer { display:flex; align-items:center; justify-content:space-between; gap:.8rem; padding:.7rem 1.1rem; border-top:1px solid #e9edf1; color:#98a2ad; font-size:.56rem; }
+.retail-dashboard-footer a,.retail-dashboard-state a { color:#596f8d; font-size:.61rem; font-weight:760; text-decoration:none; white-space:nowrap; }
+.retail-dashboard-footer a:hover,.retail-dashboard-state a:hover { color:#324c6b; }
+.retail-dashboard-footer a span,.retail-dashboard-state a span { margin-left:.3rem; }
+.retail-dashboard-state { display:flex; align-items:center; gap:.7rem; min-height:76px; padding:.9rem 1rem; border:1px solid #e6ebf0; border-radius:13px; color:#7f8b98; background:linear-gradient(115deg,#fff,#f7f9fb); font-size:.67rem; }
+.retail-dashboard-state-mark { display:grid; flex:0 0 34px; width:34px; height:34px; place-items:center; border:1px solid #e4eaf0; border-radius:10px; color:#657b97; background:#f2f5f8; font-size:1rem; }
+.retail-dashboard-state a { margin-left:auto; }
+html[data-theme="dark"] .retail-dashboard-card { border-color:#343e49; background:linear-gradient(118deg,#1b2129,#1c232c 60%,#202a35); }
+html[data-theme="dark"] .retail-dashboard-business { border-color:#343e49; }
+html[data-theme="dark"] .retail-dashboard-store-mark,html[data-theme="dark"] .retail-dashboard-state-mark { border-color:#3c4856; color:#c1d0e2; background:#293442; }
+html[data-theme="dark"] .retail-dashboard-business-copy strong { color:#e3e9ef; }
+html[data-theme="dark"] .retail-dashboard-business-copy span,html[data-theme="dark"] .retail-dashboard-footer { color:#9aa7b5; }
+html[data-theme="dark"] .retail-dashboard-sync { border-color:#3d4855; color:#abb7c4; background:#242c36; }
+html[data-theme="dark"] .retail-dashboard-metric { border-color:#37414d; background:#20262e; }
+html[data-theme="dark"] .retail-dashboard-metric > span { color:#a8b3c0; }
+html[data-theme="dark"] .retail-dashboard-metric > strong { color:#e6ebf1; }
+html[data-theme="dark"] .retail-dashboard-metric > small { color:#99a6b4; }
+html[data-theme="dark"] .retail-dashboard-metric-sales { background:linear-gradient(145deg,#263241,#202832); }
+html[data-theme="dark"] .retail-dashboard-metric-sales > strong { color:#c5d6e9; }
+html[data-theme="dark"] .retail-dashboard-footer { border-color:#343e49; }
+html[data-theme="dark"] .retail-dashboard-footer a,html[data-theme="dark"] .retail-dashboard-state a { color:#bbcee3; }
+html[data-theme="dark"] .retail-dashboard-state { border-color:#343e49; color:#abb6c2; background:linear-gradient(115deg,#1b2129,#202731); }
+@media (max-width:720px) {
+  .retail-dashboard-business { padding:.85rem; }
+  .retail-dashboard-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; padding:.65rem; }
+  .retail-dashboard-metric { min-height:86px; padding:.72rem; }
+  .retail-dashboard-metric > strong { font-size:1.18rem; }
+  .retail-dashboard-footer { padding:.65rem .85rem; }
+}
+@media (max-width:420px) {
+  .retail-dashboard-business { flex-wrap:wrap; }
+  .retail-dashboard-sync { margin-left:0; }
+  .retail-dashboard-state { flex-wrap:wrap; }
+  .retail-dashboard-state a { margin-left:2.75rem; }
+}
+/* End retail dashboard snapshot */

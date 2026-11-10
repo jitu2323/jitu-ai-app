@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import DashboardLiveData from "./dashboard-live-data";
+import RetailDashboardSummary from "./retail-dashboard-summary";
 import ModernFlowMark from "../components/brand/ModernFlowMark";
 import BusinessCoreVisual from "../components/dashboard/BusinessCoreVisual";
 
@@ -141,6 +142,8 @@ export default function Home() {
             </div>
             <DashboardLiveData language={language} />
           </section>
+
+          <RetailDashboardSummary language={language} />
 
           <section className="dashboard-lower-grid">
             <div className="dashboard-panel quick-panel">
