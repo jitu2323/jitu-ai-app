@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSynced } from "../lib/useSynced";
+import { countLowStockProducts } from "../lib/retail-dashboard-metrics";
 
 type Language = "en" | "bn";
 type RetailOrder = { id: string; total: number; status: string; createdAt: string };
-type RetailProduct = { id: string; stock: number; reorder: number };
+type RetailProduct = { id: string; stock: number; reorder: number; trackStock?: boolean };
 type RetailEntry = { id: string; status: string };
 type RetailWorkspace = {
   id: string;
@@ -74,9 +75,7 @@ export default function RetailDashboardSummary({ language }: { language: Languag
     return {
       sales: deliveredToday.reduce((sum, order) => sum + (Number.isFinite(order.total) ? order.total : 0), 0),
       openOrders: orders.filter((order) => order.status !== "Delivered" && order.status !== "Cancelled").length,
-      lowStock: products.filter(
-        (product) => Number.isFinite(product.stock) && Number.isFinite(product.reorder) && product.stock <= product.reorder
-      ).length,
+      lowStock: countLowStockProducts(products),
       pendingReviews: entries.filter((entry) => entry.status === "Pending").length,
     };
   }, [todayKey, workspace]);

@@ -15,8 +15,10 @@ type Entry = { id: string; title: string; customerId?: string; orderId?: string;
 type StockMovement = { id: string; productId: string; productName: string; kind: "Opening" | "Sale" | "Order reserved" | "Order cancelled" | "Restock"; quantity: number; reference?: string; createdAt: string };
 type Workspace = { id: string; businessName: string; branch: string; language: "en" | "bn"; products: Product[]; customers: Customer[]; orders: Order[]; entries: Entry[]; stockMovements: StockMovement[] };
 type BrainMessage = { role: "user" | "assistant"; text: string };
+type WorkspaceSaveResult = { localSaved: boolean; cloudSynced: boolean; busy?: boolean };
 
 const emptyWorkspace: Workspace = { id: "workspace", businessName: "My Business", branch: "Main branch", language: "en", products: [], customers: [], orders: [], entries: [], stockMovements: [] };
+const WORKSPACE_TRANSACTION_LOCK = "workspace-transaction";
 const nav = [
   { id: "overview", icon: "⌂", en: "Overview", bn: "ওভারভিউ" },
   { id: "pos", icon: "▣", en: "Retail POS", bn: "রিটেইল POS" },
@@ -180,6 +182,28 @@ export default function RetailWorkspace() {
     return result;
   }
   function notify(message: string) { setNotice(message); window.setTimeout(() => setNotice(""), 2800); }
+  async function persistTransaction(next: Workspace): Promise<WorkspaceSaveResult> {
+    if (mutationLocks.current.has(WORKSPACE_TRANSACTION_LOCK)) {
+      return { localSaved: false, cloudSynced: false, busy: true };
+    }
+    mutationLocks.current.add(WORKSPACE_TRANSACTION_LOCK);
+    try {
+      return await persist(next);
+    } finally {
+      mutationLocks.current.delete(WORKSPACE_TRANSACTION_LOCK);
+    }
+  }
+  function notifySave(result: WorkspaceSaveResult, successMessage: string) {
+    if (result.busy) {
+      notify(workspace.language === "bn" ? "আরেকটি পরিবর্তন সংরক্ষণ হচ্ছে। একটু অপেক্ষা করুন।" : "Another change is being saved. Please wait.");
+    } else if (result.cloudSynced) {
+      notify(successMessage);
+    } else if (result.localSaved) {
+      notify(workspace.language === "bn" ? "এই ডিভাইসে সংরক্ষিত; অনলাইনে এলে সিঙ্ক হবে।" : "Saved on this device; it will sync when online.");
+    } else {
+      notify(workspace.language === "bn" ? "পরিবর্তন সংরক্ষণ হয়নি। আবার চেষ্টা করুন।" : "Changes were not saved. Please try again.");
+    }
+  }
   const pending = workspace.entries.filter((entry) => entry.status === "Pending");
   const totalSales = workspace.orders.filter((order) => order.status === "Delivered").reduce((sum, order) => sum + order.total, 0);
   const salesToday = workspace.orders.filter((order) => order.status === "Delivered" && new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(order.createdAt)) === todayKey).reduce((sum, order) => sum + order.total, 0);
@@ -215,43 +239,50 @@ export default function RetailWorkspace() {
     const product: Product = { id: existing?.id || makeId("SKU"), name, sku: String(form.get("sku") || "").trim(), category: String(form.get("category") || "General"), kind, trackStock, price, cost, stock, reorder };
     const stockMovements = !existing && trackStock && stock > 0 ? [makeStockMovement(product, "Opening", stock), ...workspace.stockMovements] : workspace.stockMovements;
     const products = existing ? workspace.products.map((item) => item.id === existing.id ? product : item) : [product, ...workspace.products];
-    const result = await persist({ ...workspace, products, stockMovements });
+    const result = await persistTransaction({ ...workspace, products, stockMovements });
     if (!result.localSaved && !result.cloudSynced) {
-      notify(workspace.language === "bn" ? "পণ্য সংরক্ষণ হয়নি। আবার চেষ্টা করুন।" : "Product could not be saved. Please try again.");
+      notifySave(result, "");
       return;
     }
     setModal(""); setEditingProductId("");
-    notify(existing ? (workspace.language === "bn" ? "পণ্যের তথ্য আপডেট হয়েছে" : "Product updated") : t.productAdded);
+    notifySave(result, existing ? (workspace.language === "bn" ? "পণ্যের তথ্য আপডেট হয়েছে" : "Product updated") : t.productAdded);
   }
-  function submitBusiness(event: FormEvent<HTMLFormElement>) {
+  async function submitBusiness(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget), name = String(form.get("business") || "").trim();
     if (!name) return;
     const next: Workspace = { ...emptyWorkspace, id: makeId("BUS"), businessName: name, branch: String(form.get("branch") || "Main branch").trim() || "Main branch", language: workspace.language };
-    void persist(next); setSection("overview"); setModal(""); notify(workspace.language === "bn" ? "নতুন ব্যবসা তৈরি হয়েছে" : "Business workspace created");
+    const result = await persistTransaction(next);
+    if (!result.localSaved && !result.cloudSynced) { notifySave(result, ""); return; }
+    setSection("overview"); setModal(""); notifySave(result, workspace.language === "bn" ? "নতুন ব্যবসা তৈরি হয়েছে" : "Business workspace created");
   }
-  function submitCustomer(event: FormEvent<HTMLFormElement>) {
+  async function submitCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget), name = String(form.get("name") || "").trim();
     if (!name) return;
-    void persist({ ...workspace, customers: [{ id: makeId("CUS"), name, phone: String(form.get("phone") || "").trim(), visits: 0, spend: 0, due: 0 }, ...workspace.customers] });
-    setModal(""); notify(t.customerAdded);
+    const result = await persistTransaction({ ...workspace, customers: [{ id: makeId("CUS"), name, phone: String(form.get("phone") || "").trim(), visits: 0, spend: 0, due: 0 }, ...workspace.customers] });
+    if (!result.localSaved && !result.cloudSynced) { notifySave(result, ""); return; }
+    setModal(""); notifySave(result, t.customerAdded);
   }
-  function submitOrder(event: FormEvent<HTMLFormElement>) {
+  async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget);
+    if (mutationLocks.current.has(WORKSPACE_TRANSACTION_LOCK)) { notify(workspace.language === "bn" ? "আরেকটি পরিবর্তন সংরক্ষণ হচ্ছে। একটু অপেক্ষা করুন।" : "Another change is being saved. Please wait."); return; }
     const customerId = String(form.get("customerId") || ""), productId = String(form.get("productId") || ""), qty = Number(form.get("quantity"));
     const customer = workspace.customers.find((item) => item.id === customerId), product = workspace.products.find((item) => item.id === productId);
     if (!customer || !product || !Number.isInteger(qty) || qty <= 0 || (tracksStock(product) && qty > product.stock)) { notify(workspace.language === "bn" ? "কাস্টমার, পণ্য ও মজুতের পরিমাণ যাচাই করুন।" : "Check the customer, product and available stock."); return; }
     if (!window.confirm(workspace.language === "bn" ? "এই অর্ডার নিশ্চিত করে স্টক সংরক্ষণ করবেন?" : "Confirm this order and reserve its stock?")) return;
     const order: Order = { id: makeId("ORD"), customer: customer.name, customerId, lines: [{ productId, name: product.name, qty, price: product.price, cost: product.cost, trackStock: tracksStock(product) }], total: product.price * qty, status: "New", payment: "To collect", paymentStatus: "Unpaid", paidAmount: 0, createdAt: new Date().toISOString() };
     const movement = tracksStock(product) ? [makeStockMovement(product, "Order reserved", -qty, order.id), ...workspace.stockMovements] : workspace.stockMovements;
-    void persist({ ...workspace, orders: [order, ...workspace.orders], products: workspace.products.map((item) => item.id === productId && tracksStock(item) ? { ...item, stock: item.stock - qty } : item), stockMovements: movement });
-    setModal(""); notify(workspace.language === "bn" ? "অর্ডার তৈরি হয়েছে, স্টক সংরক্ষিত" : "Order created and stock reserved");
+    const result = await persistTransaction({ ...workspace, orders: [order, ...workspace.orders], products: workspace.products.map((item) => item.id === productId && tracksStock(item) ? { ...item, stock: item.stock - qty } : item), stockMovements: movement });
+    if (!result.localSaved && !result.cloudSynced) { notifySave(result, ""); return; }
+    setModal(""); notifySave(result, workspace.language === "bn" ? "অর্ডার তৈরি হয়েছে, স্টক সংরক্ষিত" : "Order created and stock reserved");
   }
-  function submitEntry(event: FormEvent<HTMLFormElement>) {
+  async function submitEntry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget), amount = Number(form.get("amount")), title = String(form.get("title") || "").trim();
     if (!title || amount <= 0) return;
     const type = String(form.get("type")) as Entry["type"]; const customerId = String(form.get("customerId") || "");
     const entry: Entry = { id: makeId("ACC"), title, customerId: customerId || undefined, type, amount, status: "Pending", createdAt: new Date().toISOString() };
-    void persist({ ...workspace, entries: [entry, ...workspace.entries] }); setModal(""); notify(t.entrySaved);
+    const result = await persistTransaction({ ...workspace, entries: [entry, ...workspace.entries] });
+    if (!result.localSaved && !result.cloudSynced) { notifySave(result, ""); return; }
+    setModal(""); notifySave(result, t.entrySaved);
   }
   function addToCart(product: Product) {
     const inCart = cart.find((item) => item.productId === product.id)?.qty ?? 0;
@@ -268,6 +299,11 @@ export default function RetailWorkspace() {
   }
   async function completeSale() {
     if (!cart.length || saleSaving) return;
+    if (mutationLocks.current.has(WORKSPACE_TRANSACTION_LOCK)) {
+      notify(workspace.language === "bn" ? "আরেকটি পরিবর্তন সংরক্ষণ হচ্ছে। একটু অপেক্ষা করুন।" : "Another change is being saved. Please wait.");
+      return;
+    }
+    mutationLocks.current.add(WORKSPACE_TRANSACTION_LOCK);
     setSaleSaving(true);
     try {
       const customer = workspace.customers.find((entry) => entry.id === saleCustomer);
@@ -290,11 +326,12 @@ export default function RetailWorkspace() {
       notify(workspace.language === "bn" ? "বিক্রি সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।" : "Sale could not be saved. Please try again.");
     } finally {
       setSaleSaving(false);
+      mutationLocks.current.delete(WORKSPACE_TRANSACTION_LOCK);
     }
   }
   async function decideEntry(id: string, status: "Approved" | "Dismissed") {
     const entry = pending.find((item) => item.id === id);
-    const lockKey = "workspace-transaction";
+    const lockKey = WORKSPACE_TRANSACTION_LOCK;
     if (!entry || mutationLocks.current.has(lockKey)) return;
     mutationLocks.current.add(lockKey);
     setApprovingEntries((current) => new Set(current).add(id));
@@ -339,7 +376,7 @@ export default function RetailWorkspace() {
     }
   }
   async function updateOrder(orderId: string, status: Order["status"]) {
-    const lockKey = "workspace-transaction";
+    const lockKey = WORKSPACE_TRANSACTION_LOCK;
     if (mutationLocks.current.has(lockKey)) return;
     const current = workspace.orders.find((order) => order.id === orderId);
     if (!current || current.status === "Delivered" || current.status === "Cancelled") return;
@@ -405,7 +442,7 @@ export default function RetailWorkspace() {
       notify(workspace.language === "bn" ? "বাকি পেমেন্টের সীমার মধ্যে সঠিক পরিমাণ দিন।" : "Enter a valid amount within the remaining balance.");
       return;
     }
-    const lockKey = "workspace-transaction";
+    const lockKey = WORKSPACE_TRANSACTION_LOCK;
     if (mutationLocks.current.has(lockKey)) return;
     mutationLocks.current.add(lockKey);
     setPaymentSaving(true);
@@ -459,28 +496,28 @@ export default function RetailWorkspace() {
     }
     setDeleteSaving(true);
     try {
-      const saveResult = await persist({ ...workspace, products: workspace.products.filter((item) => item.id !== deleteProductId) });
+      const saveResult = await persistTransaction({ ...workspace, products: workspace.products.filter((item) => item.id !== deleteProductId) });
       if (!saveResult.localSaved && !saveResult.cloudSynced) {
-        throw new Error("The product deletion could not be saved.");
+        notifySave(saveResult, "");
+        return;
       }
       setCart((items) => items.filter((item) => item.productId !== deleteProductId));
       setDeleteProductId("");
-      notify(saveResult.cloudSynced
-        ? (workspace.language === "bn" ? "পণ্য মুছে ফেলা হয়েছে" : "Product deleted")
-        : (workspace.language === "bn" ? "পণ্যটি এই ডিভাইস থেকে মুছে গেছে; ক্লাউড সিঙ্ক অপেক্ষমাণ।" : "Product removed on this device; cloud sync is pending."));
+      notifySave(saveResult, workspace.language === "bn" ? "পণ্য মুছে ফেলা হয়েছে" : "Product deleted");
     } catch {
       notify(workspace.language === "bn" ? "পণ্য মুছে ফেলা যায়নি। আবার চেষ্টা করুন।" : "Product could not be deleted. Please try again.");
     } finally {
       setDeleteSaving(false);
     }
   }
-  function restockProduct(event: FormEvent<HTMLFormElement>) {
+  async function restockProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget); const quantity = Number(form.get("quantity"));
     const product = workspace.products.find((item) => item.id === restockId);
     if (!product || !tracksStock(product) || !Number.isInteger(quantity) || quantity <= 0 || !window.confirm(workspace.language === "bn" ? "এই স্টক বৃদ্ধি নিশ্চিত করবেন?" : "Confirm this stock increase?")) return;
     const movement = makeStockMovement(product, "Restock", quantity);
-    void persist({ ...workspace, products: workspace.products.map((item) => item.id === restockId ? { ...item, stock: item.stock + quantity } : item), stockMovements: [movement, ...workspace.stockMovements] });
-    setRestockId(""); notify(workspace.language === "bn" ? "স্টক আপডেট হয়েছে" : "Stock updated");
+    const result = await persistTransaction({ ...workspace, products: workspace.products.map((item) => item.id === restockId ? { ...item, stock: item.stock + quantity } : item), stockMovements: [movement, ...workspace.stockMovements] });
+    if (!result.localSaved && !result.cloudSynced) { notifySave(result, ""); return; }
+    setRestockId(""); notifySave(result, workspace.language === "bn" ? "স্টক আপডেট হয়েছে" : "Stock updated");
   }
   async function askBrain(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const question = brainInput.trim(); if (!question || brainLoading) return;
@@ -494,8 +531,13 @@ export default function RetailWorkspace() {
   }
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget);
-    await persist({ ...workspace, businessName: String(form.get("business") || "").trim() || "My Business", branch: String(form.get("branch") || "").trim() || "Main branch", language: String(form.get("language")) === "bn" ? "bn" : "en" });
-    notify(workspace.language === "bn" ? "সেটিংস সংরক্ষিত হয়েছে" : "Settings saved");
+    const result = await persistTransaction({ ...workspace, businessName: String(form.get("business") || "").trim() || "My Business", branch: String(form.get("branch") || "").trim() || "Main branch", language: String(form.get("language")) === "bn" ? "bn" : "en" });
+    notifySave(result, workspace.language === "bn" ? "সেটিংস সংরক্ষিত হয়েছে" : "Settings saved");
+  }
+  async function toggleLanguage() {
+    const nextLanguage = workspace.language === "bn" ? "en" : "bn";
+    const result = await persistTransaction({ ...workspace, language: nextLanguage });
+    if (result.busy || (!result.localSaved && !result.cloudSynced) || (result.localSaved && !result.cloudSynced)) notifySave(result, "");
   }
   const sectionTitle = nav.find((item) => item.id === section)?.[workspace.language] || "Overview";
   const editingProduct = workspace.products.find((item) => item.id === editingProductId) || null;
@@ -512,7 +554,7 @@ export default function RetailWorkspace() {
       <div className="retail-sidebar-bottom"><span className="retail-status-dot"/><span><strong>JITU AI</strong><small>{syncStatusLabel(store.status, workspace.language)}</small></span></div>
     </aside>
     <div className="retail-main">
-      <header className="retail-topbar"><div><span>{workspace.businessName}</span><i>/</i><strong>{sectionTitle}</strong></div><div className="retail-top-actions"><span className="retail-sync-status">● {syncStatusLabel(store.status, workspace.language)}</span><Link href="/" className="retail-link-back">JITU workspace ↗</Link><button className="retail-theme-toggle" type="button" onClick={toggleTheme} aria-label={workspace.language === "bn" ? (theme === "dark" ? "লাইট মোড চালু করুন" : "ডার্ক মোড চালু করুন") : (theme === "dark" ? "Switch to light mode" : "Switch to dark mode")} aria-pressed={theme === "dark"} title={workspace.language === "bn" ? (theme === "dark" ? "Clear Ledger light theme" : "Midnight Graphite dark theme") : (theme === "dark" ? "Clear Ledger light theme" : "Midnight Graphite dark theme")}><span key={theme} aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>{workspace.language === "bn" ? (theme === "dark" ? "লাইট" : "ডার্ক") : (theme === "dark" ? "Light" : "Dark")}</button><button className="retail-lang-toggle" type="button" onClick={() => void persist({ ...workspace, language: workspace.language === "bn" ? "en" : "bn" })}>{workspace.language === "bn" ? "EN" : "বাংলা"}</button></div></header>
+      <header className="retail-topbar"><div><span>{workspace.businessName}</span><i>/</i><strong>{sectionTitle}</strong></div><div className="retail-top-actions"><span className="retail-sync-status">● {syncStatusLabel(store.status, workspace.language)}</span><Link href="/" className="retail-link-back">JITU workspace ↗</Link><button className="retail-theme-toggle" type="button" onClick={toggleTheme} aria-label={workspace.language === "bn" ? (theme === "dark" ? "লাইট মোড চালু করুন" : "ডার্ক মোড চালু করুন") : (theme === "dark" ? "Switch to light mode" : "Switch to dark mode")} aria-pressed={theme === "dark"} title={workspace.language === "bn" ? (theme === "dark" ? "Clear Ledger light theme" : "Midnight Graphite dark theme") : (theme === "dark" ? "Clear Ledger light theme" : "Midnight Graphite dark theme")}><span key={theme} aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>{workspace.language === "bn" ? (theme === "dark" ? "লাইট" : "ডার্ক") : (theme === "dark" ? "Light" : "Dark")}</button><button className="retail-lang-toggle" type="button" onClick={() => void toggleLanguage()}>{workspace.language === "bn" ? "EN" : "বাংলা"}</button></div></header>
       <div className="retail-content">
         {!ready ? <div className="retail-card retail-empty"><h1>Sign in to continue</h1><p>Log in to your JITU account to access business records.</p><Link href="/login" className="retail-button">Sign in</Link></div> : <>
         {section === "overview" && <>
