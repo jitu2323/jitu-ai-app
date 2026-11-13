@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/reset", "/api/auth/oauth", "/api/auth/oauth/session", "/api/auth/password", "/auth/callback", "/reset-password", "/privacy", "/terms", "/data-deletion", "/manifest.webmanifest", "/sw.js", "/icon.svg", "/icon-192.png", "/icon-512.png", "/api/facebook/callback", "/api/facebook/webhook"];
+const PUBLIC_PATHS = ["/login", "/signup", "/forgot-password", "/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/reset", "/api/auth/oauth", "/api/auth/oauth/session", "/api/auth/providers", "/api/auth/password", "/auth/callback", "/reset-password", "/privacy", "/terms", "/data-deletion", "/manifest.webmanifest", "/sw.js", "/icon.svg", "/icon-192.png", "/icon-512.png", "/api/facebook/callback", "/api/facebook/webhook"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

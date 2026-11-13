@@ -1,21 +1,48 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const providers = [
-  { id: "google", label: "Google", enabled: true },
-  { id: "facebook", label: "Facebook", enabled: false },
-  { id: "github", label: "GitHub", enabled: true },
+  { id: "google", label: "Google" },
+  { id: "facebook", label: "Facebook" },
+  { id: "github", label: "GitHub" },
 ] as const;
+
+type ProviderId = (typeof providers)[number]["id"];
+type ProviderReadiness = { state: "loading" | "ready" | "unavailable"; providers: Partial<Record<ProviderId, boolean>> };
 
 export default function OAuthButtons() {
   const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
+  const [readiness, setReadiness] = useState<ProviderReadiness>({ state: "loading", providers: {} });
 
-  function start(provider: string) {
-    if (busy || !providers.some((item) => item.id === provider && item.enabled)) return;
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/auth/providers", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Provider setup is unavailable.");
+        const data = await response.json();
+        const values = data.providers as Partial<Record<ProviderId, unknown>> | undefined;
+        if (!values || typeof values !== "object") throw new Error("Provider setup is unavailable.");
+        setReadiness({
+          state: "ready",
+          providers: {
+            google: values.google === true,
+            github: values.github === true,
+            facebook: values.facebook === true,
+          },
+        });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setReadiness({ state: "unavailable", providers: {} });
+      });
+    return () => controller.abort();
+  }, []);
+
+  function start(provider: ProviderId) {
+    if (busy || readiness.state !== "ready" || !readiness.providers[provider]) return;
     setBusy(provider);
-    setError("");
+    // OAuth must use a full-page navigation so the browser follows Supabase's redirect.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/api/auth/oauth?provider=" + encodeURIComponent(provider));
   }
 
@@ -24,27 +51,32 @@ export default function OAuthButtons() {
       <div className="relative py-2 text-center text-xs text-slate-400">
         <span className="bg-slate-900 px-3">OR CONTINUE WITH</span>
       </div>
-      {providers.map((provider) => (
-        <button
+      {providers.map((provider) => {
+        const enabled = readiness.state === "ready" && readiness.providers[provider.id] === true;
+        const buttonLabel = busy === provider.id
+          ? "Redirecting…"
+          : readiness.state === "loading"
+            ? "Checking…"
+            : readiness.state === "unavailable"
+              ? provider.label + " · Temporarily unavailable"
+              : enabled
+                ? "Continue with " + provider.label
+                : provider.label + " · Setup required";
+        return <button
           key={provider.id}
           type="button"
-          disabled={!!busy || !provider.enabled}
-          aria-disabled={!provider.enabled}
+          disabled={!!busy || readiness.state !== "ready" || !enabled}
+          aria-disabled={readiness.state !== "ready" || !enabled}
           aria-busy={busy === provider.id}
-          title={!provider.enabled ? provider.label + " sign-in setup is not complete yet" : undefined}
+          title={!enabled ? provider.label + " sign-in is not enabled in Supabase Auth" : undefined}
           onClick={() => start(provider.id)}
           className="auth-provider-button w-full rounded-xl border border-slate-600 p-3 text-sm font-semibold hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {busy === provider.id
-            ? "Redirecting…"
-            : provider.enabled
-              ? "Continue with " + provider.label
-              : provider.label + " · Setup required"}
-        </button>
-      ))}
-      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+        >{buttonLabel}</button>;
+      })}
       <p className="text-center text-xs text-slate-500">
-        Google and GitHub sign-in are available. Facebook sign-in will appear once its provider credentials are configured.
+        {readiness.state === "unavailable"
+          ? "Email sign-in remains available. Social sign-in setup could not be checked."
+          : "Google, Facebook and GitHub sign-in appear here when enabled in Supabase Auth. Email sign-in remains available."}
       </p>
     </div>
   );
