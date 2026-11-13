@@ -47,6 +47,14 @@ nav a {
   font-size: .78rem; font-weight: 600; transition: .2s ease;
 }
 nav a:hover { color: white !important; background: rgba(139,92,246,.14); border-color: rgba(139,92,246,.3); }
+.auth-control-button {
+  flex: 0 0 auto; padding: .5rem .85rem; border: 1px solid #cbd5e1; border-radius: 999px;
+  background: #fff; color: #334155; font-size: .78rem; font-weight: 650; cursor: pointer;
+}
+.auth-control-button:hover { background: #f1f5f9; border-color: #94a3b8; }
+html[data-theme="dark"] .auth-control-button { border-color: #455364; background: #1e293b; color: #e2e8f0; }
+html[data-theme="dark"] .auth-control-button:hover { background: #334155; }
+.retail-top-actions .auth-control-button { min-height:34px; padding:0 10px; border-radius:9px; font-size:11px; white-space:nowrap; }
 
 input, textarea, select {
   background: rgba(13, 19, 39, .9) !important; color: var(--text) !important;

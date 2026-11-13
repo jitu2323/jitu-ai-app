@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useJituTheme } from "../lib/useJituTheme";
 import ModernFlowMark from "../components/brand/ModernFlowMark";
+import AuthControls from "./auth-controls";
 
 const links = [
   { href: "/", label: "JITU AI" },
@@ -43,6 +44,7 @@ export default function Nav() {
         <span key={theme} className="theme-toggle-icon" aria-hidden="true">{theme === "light" ? "☾" : "☀"}</span>
         <span className="theme-toggle-label">{theme === "light" ? "Midnight Graphite" : "Clear Ledger"}</span>
       </button>
+      <AuthControls />
     </nav>
   );
 }
