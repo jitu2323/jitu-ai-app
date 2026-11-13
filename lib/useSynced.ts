@@ -65,6 +65,35 @@ export function useSynced<T extends WithId>(kind: string, localKey: string) {
     [storageKey]
   );
 
+  const syncPending = useCallback(async () => {
+    if (!storageKey || typeof navigator === "undefined" || !navigator.onLine) return;
+    const pending = ref.current.filter((item) => item.pending);
+    if (!pending.length) return;
+
+    const results = await Promise.all(
+      pending.map((item) => cloudPut(kind, item.id, strip(item)))
+    );
+    const uploaded = new Map(
+      pending.map((item, index) => [item.id, { item, ok: results[index] }])
+    );
+    const next = ref.current.map((current) => {
+      const result = uploaded.get(current.id);
+      if (!result || current !== result.item) return current;
+      return { ...current, pending: !result.ok };
+    });
+    commit(next);
+    setStatus(next.some((item) => item.pending)
+      ? "Some changes are waiting to sync"
+      : "Synced");
+  }, [commit, kind, storageKey]);
+
+  useEffect(() => {
+    if (!storageKey) return;
+    const handleOnline = () => { void syncPending(); };
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, [storageKey, syncPending]);
+
   useEffect(() => {
     if (!storageKey) return;
     let cancelled = false;

@@ -12,8 +12,8 @@ type Language = "en" | "bn";
 const COPY = {
   en: {
     businessName: "My Business", workspaceOverview: "Workspace overview", businessProfile: "Business profile", copilot: "Your business co-pilot", humanIntelligence: "HUMAN × INTELLIGENCE",
-    breadcrumb: "Workspace", glance: "YOUR BUSINESS, AT A GLANCE", manageWorkspace: "Manage workspace", heroEyebrow: "YOUR BUSINESS OVERVIEW",
-    heroLine1: "Run your business", heroLine2: "with greater clarity.", heroDescription: "A connected workspace for decisions, customer conversations and the daily work that moves your business forward.",
+    breadcrumb: "Workspace", glance: "YOUR BUSINESS, AT A GLANCE", manageWorkspace: "Manage workspace", heroEyebrow: "BUSINESS PULSE · READY FOR TODAY",
+    heroLine1: "Your business", heroLine2: "in full focus.", heroDescription: "Sales, stock and customer work—brought into one clear view.",
     startWithJitu: "Start with JITU AI", setupBusiness: "Set up your business", snapshot: "BUSINESS SNAPSHOT", performance: "Performance overview", keyNumbers: "Your key business numbers in one place.", openFinance: "Open finance",
     quickActions: "QUICK ACTIONS", moveWork: "Move work forward", commonTask: "Start a common task without searching through menus.", shortcuts: "04 SHORTCUTS", notSure: "Not sure where to start?", askDescription: "Describe what you need. JITU AI can help prepare the next step.",
     businessTools: "BUSINESS TOOLS", yourWorkspace: "Your workspace", everydayAreas: "Jump into the areas you use every day.", manageConnections: "Manage connected services", privacy: "Privacy", terms: "Terms", dataDeletion: "Data deletion",
@@ -23,8 +23,8 @@ const COPY = {
   },
   bn: {
     businessName: "আমার ব্যবসা", workspaceOverview: "ওয়ার্কস্পেস ওভারভিউ", businessProfile: "ব্যবসার প্রোফাইল", copilot: "আপনার ব্যবসার সহকারী", humanIntelligence: "মানুষ × বুদ্ধিমত্তা",
-    breadcrumb: "ওয়ার্কস্পেস", glance: "এক নজরে আপনার ব্যবসা", manageWorkspace: "ওয়ার্কস্পেস পরিচালনা", heroEyebrow: "আপনার ব্যবসার সারসংক্ষেপ",
-    heroLine1: "আপনার ব্যবসা চালান", heroLine2: "আরও স্পষ্টতার সঙ্গে।", heroDescription: "ব্যবসার সিদ্ধান্ত, কাস্টমারের সঙ্গে কথোপকথন এবং প্রতিদিনের কাজ—সবকিছুর জন্য একটি সংযুক্ত ওয়ার্কস্পেস।",
+    breadcrumb: "ওয়ার্কস্পেস", glance: "এক নজরে আপনার ব্যবসা", manageWorkspace: "ওয়ার্কস্পেস পরিচালনা", heroEyebrow: "আজকের ব্যবসার চিত্র",
+    heroLine1: "আপনার ব্যবসা", heroLine2: "এবার এক নজরে।", heroDescription: "বিক্রি, স্টক আর কাস্টমারের কাজ—সবকিছু এক জায়গায়।",
     startWithJitu: "JITU AI দিয়ে শুরু করুন", setupBusiness: "ব্যবসা সেটআপ করুন", snapshot: "ব্যবসার চিত্র", performance: "কার্যক্রমের সারসংক্ষেপ", keyNumbers: "গুরুত্বপূর্ণ ব্যবসায়িক হিসাব এক জায়গায়।", openFinance: "হিসাব খুলুন",
     quickActions: "দ্রুত কাজ", moveWork: "কাজ এগিয়ে নিন", commonTask: "মেনুতে খোঁজাখুঁজি না করে পরিচিত কাজ শুরু করুন।", shortcuts: "৪টি শর্টকাট", notSure: "কোথা থেকে শুরু করবেন বুঝতে পারছেন না?", askDescription: "আপনার প্রয়োজনটি লিখুন। পরের ধাপ প্রস্তুত করতে JITU AI সাহায্য করবে।",
     businessTools: "ব্যবসার টুল", yourWorkspace: "আপনার ওয়ার্কস্পেস", everydayAreas: "প্রতিদিনের কাজের জায়গাগুলোতে দ্রুত যান।", manageConnections: "সংযুক্ত সেবা পরিচালনা", privacy: "গোপনীয়তা", terms: "শর্তাবলি", dataDeletion: "তথ্য মুছুন",

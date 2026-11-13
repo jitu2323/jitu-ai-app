@@ -12,7 +12,15 @@ export async function GET(request: Request) {
   const base = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "";
   if (!base || !key) return NextResponse.json({ error: "Supabase Auth is not configured." }, { status: 503 });
-  const callback = new URL("/auth/callback", process.env.NEXT_PUBLIC_APP_URL || origin);
+  const requestUrl = new URL(request.url);
+  const requestHost = (request.headers.get("host") || request.headers.get("x-forwarded-host") || requestUrl.host)
+    .split(",")[0]
+    .trim();
+  const isLoopbackHost = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i.test(requestHost);
+  const callbackBase = isLoopbackHost
+    ? requestUrl.protocol + "//" + requestHost
+    : process.env.NEXT_PUBLIC_APP_URL || origin;
+  const callback = new URL("/auth/callback", callbackBase);
   const target = new URL(base + "/auth/v1/authorize");
   target.searchParams.set("provider", provider);
   target.searchParams.set("redirect_to", callback.toString());
