@@ -1,6 +1,18 @@
 import { NextResponse } from "next/server";
-export async function POST() {
-  const res = NextResponse.json({ ok: true });
-  res.cookies.set("jitu_auth_session", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 0 });
-  return res;
+import { readAuthSession, revokeCurrentSession } from "../../../../lib/auth-logout";
+
+const AUTH_COOKIE = "jitu_auth_session";
+
+export async function POST(request: Request) {
+  await revokeCurrentSession(readAuthSession(request.headers.get("cookie")));
+
+  const response = NextResponse.json({ ok: true });
+  response.cookies.set(AUTH_COOKIE, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
+  return response;
 }
