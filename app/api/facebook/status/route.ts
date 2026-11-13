@@ -6,7 +6,7 @@ import { getUserSession } from "../../../../lib/user-auth";
 export async function GET(request: NextRequest) {
   const session = await getUserSession();
   const appUserId = session?.user?.id;
-  if (!appUserId) return NextResponse.json({ connected: false, configured: false }, { status: 401 });
+  if (!appUserId) return NextResponse.json({ connected: false, configured: false, authRequired: true }, { status: 401 });
   if (!metaConfigured() || !supabaseConfigured()) return NextResponse.json({ connected: false, configured: false });
 
   try {

@@ -13,6 +13,16 @@ export async function POST(request: NextRequest) {
     const fbUserId = decrypt(request.cookies.get("jitu_fb_identity")?.value || "");
     const res = await supabaseFetch("facebook_connections?app_user_id=eq." + encodeURIComponent(appUserId) + "&fb_user_id=eq." + encodeURIComponent(fbUserId), { method: "DELETE", headers: { Prefer: "return=minimal" } });
     if (!res.ok) return NextResponse.json({ error: "Could not disconnect Page" }, { status: 502 });
-    return NextResponse.json({ ok: true });
+    const response = NextResponse.json({ ok: true });
+    for (const name of ["jitu_fb_identity", "jitu_fb_user_token", "jitu_meta_state"]) {
+      response.cookies.set(name, "", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 0,
+      });
+    }
+    return response;
   } catch { return NextResponse.json({ error: "Please reconnect first" }, { status: 401 }); }
 }
