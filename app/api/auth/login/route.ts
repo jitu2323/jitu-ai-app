@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import { rateLimit } from "../../../../lib/limit";
+import { rateLimit, rateLimitResponse } from "../../../../lib/limit";
 import { authConfigured, supabaseAuth } from "../../../../lib/user-auth";
 
 export async function POST(request: Request) {
-  if (!rateLimit(request, "auth-login", 12, 10 * 60 * 1000)) {
-    return NextResponse.json({ error: "Too many login attempts. Please wait and try again." }, { status: 429 });
-  }
+  const limit = await rateLimit(request, "auth-login", 12, 10 * 60 * 1000);
+  if (!limit.allowed) return rateLimitResponse(limit, "Too many login attempts. Please wait and try again.");
   if (!authConfigured()) return NextResponse.json({ error: "Account system is not configured." }, { status: 503 });
   let email = "", password = "";
   try { const b = await request.json(); email = typeof b.email === "string" ? b.email.trim().toLowerCase() : ""; password = typeof b.password === "string" ? b.password : ""; } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }

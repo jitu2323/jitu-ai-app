@@ -1,4 +1,4 @@
-import { rateLimit } from "../../../lib/limit";
+import { rateLimit, rateLimitResponse } from "../../../lib/limit";
 import { generateGeminiContent, isConfiguredGeminiModel } from "../../../lib/gemini";
 
 const SYSTEM_PROMPT =
@@ -26,12 +26,8 @@ function isValid(messages: unknown): messages is Message[] {
 }
 
 export async function POST(request: Request) {
-  if (!rateLimit(request, "chat", 40, 10 * 60 * 1000)) {
-    return Response.json(
-      { error: "Too many requests. Please wait a few minutes." },
-      { status: 429 }
-    );
-  }
+  const limit = await rateLimit(request, "chat", 40, 10 * 60 * 1000);
+  if (!limit.allowed) return rateLimitResponse(limit, "Too many requests. Please wait a few minutes.");
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {

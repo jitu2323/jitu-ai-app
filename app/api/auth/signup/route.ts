@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { rateLimit } from "../../../../lib/limit";
+import { rateLimit, rateLimitResponse } from "../../../../lib/limit";
 import { authConfigured, supabaseAuth } from "../../../../lib/user-auth";
 import { isCompromisedPassword } from "../../../../lib/password-safety";
 
 export async function POST(request: Request) {
-  if (!rateLimit(request, "auth-signup", 8, 60 * 60 * 1000)) {
-    return NextResponse.json({ error: "Too many account creation attempts. Please try again later." }, { status: 429 });
-  }
+  const limit = await rateLimit(request, "auth-signup", 8, 60 * 60 * 1000);
+  if (!limit.allowed) return rateLimitResponse(limit, "Too many account creation attempts. Please try again later.");
   if (!authConfigured()) return NextResponse.json({ error: "Account system is not configured." }, { status: 503 });
 
   let email = "", password = "";

@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { rateLimit } from "../../../../lib/limit";
+import { rateLimit, rateLimitResponse } from "../../../../lib/limit";
 import { decrypt } from "../../../../lib/facebook";
 import { supabaseConfigured, supabaseFetch } from "../../../../lib/supabase";
 import { getUserSession } from "../../../../lib/user-auth";
 
 export async function POST(request: NextRequest) {
-  if (!rateLimit(request, "facebook-draft", 20, 10 * 60 * 1000)) return NextResponse.json({ error: "Too many requests. Please wait." }, { status: 429 });
+  const limit = await rateLimit(request, "facebook-draft", 20, 10 * 60 * 1000);
+  if (!limit.allowed) return rateLimitResponse(limit, "Too many requests. Please wait.");
   const session = await getUserSession();
   const appUserId = session?.user?.id;
   if (!appUserId) return NextResponse.json({ error: "Please log in first." }, { status: 401 });

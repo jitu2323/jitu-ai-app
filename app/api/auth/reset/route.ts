@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import { rateLimit } from "../../../../lib/limit";
+import { rateLimit, rateLimitResponse } from "../../../../lib/limit";
 import { authConfigured } from "../../../../lib/user-auth";
 export async function POST(request: Request) {
-  if (!rateLimit(request, "auth-password-reset", 5, 10 * 60 * 1000)) {
-    return NextResponse.json({ error: "Too many reset requests. Please wait before trying again." }, { status: 429 });
-  }
+  const limit = await rateLimit(request, "auth-password-reset", 5, 10 * 60 * 1000);
+  if (!limit.allowed) return rateLimitResponse(limit, "Too many reset requests. Please wait before trying again.");
   if (!authConfigured()) return NextResponse.json({ error: "Account system is not configured." }, { status: 503 });
   let email = "";
   try { const b = await request.json(); email = typeof b.email === "string" ? b.email.trim().toLowerCase() : ""; } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }

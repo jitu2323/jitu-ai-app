@@ -41,7 +41,8 @@ async function userId(request: Request) {
 }
 
 export async function GET(request: Request) {
-  if (!rateLimit(request, "data-read", 120, WINDOW)) return fail("Too many requests", 429);
+  const limit = await rateLimit(request, "data-read", 120, WINDOW);
+  if (!limit.allowed) return fail(limit.reason === "unavailable" ? "Request protection is temporarily unavailable" : "Too many requests", limit.reason === "unavailable" ? 503 : 429);
   if (!supabaseConfigured()) return fail("Cloud storage is not set up", 503);
   const uid = await userId(request);
   if (!uid) return fail("Please log in first.", 401);
@@ -59,7 +60,8 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  if (!rateLimit(request, "data-write", 300, WINDOW)) return fail("Too many requests", 429);
+  const limit = await rateLimit(request, "data-write", 300, WINDOW);
+  if (!limit.allowed) return fail(limit.reason === "unavailable" ? "Request protection is temporarily unavailable" : "Too many requests", limit.reason === "unavailable" ? 503 : 429);
   if (!supabaseConfigured()) return fail("Cloud storage is not set up", 503);
   const uid = await userId(request);
   if (!uid) return fail("Please log in first.", 401);
@@ -93,7 +95,8 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!rateLimit(request, "data-write", 300, WINDOW)) return fail("Too many requests", 429);
+  const limit = await rateLimit(request, "data-write", 300, WINDOW);
+  if (!limit.allowed) return fail(limit.reason === "unavailable" ? "Request protection is temporarily unavailable" : "Too many requests", limit.reason === "unavailable" ? 503 : 429);
   if (!supabaseConfigured()) return fail("Cloud storage is not set up", 503);
   const uid = await userId(request);
   if (!uid) return fail("Please log in first.", 401);

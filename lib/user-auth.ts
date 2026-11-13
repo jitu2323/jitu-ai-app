@@ -31,7 +31,12 @@ export async function getUserSession() {
       const res = await supabaseAuth("token?grant_type=refresh_token", { refresh_token: session.refresh_token });
       if (!res.ok) return null;
       const next = await res.json();
+      if (typeof next.access_token !== "string" || typeof next.refresh_token !== "string") return null;
       const updated = { access_token: next.access_token, refresh_token: next.refresh_token, expires_at: next.expires_at, user: next.user };
+      jar.set(AUTH_COOKIE, JSON.stringify(updated), {
+        httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",
+        path: "/", maxAge: 60 * 60 * 24 * 30,
+      });
       return updated;
     }
     const verify = await fetch(AUTH_URL + "/auth/v1/user", { headers: { apikey: AUTH_KEY, Authorization: "Bearer " + session.access_token }, cache: "no-store" });

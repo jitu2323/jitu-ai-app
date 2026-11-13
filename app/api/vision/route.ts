@@ -1,4 +1,4 @@
-import { rateLimit } from "../../../lib/limit";
+import { rateLimit, rateLimitResponse } from "../../../lib/limit";
 import { generateGeminiContent } from "../../../lib/gemini";
 
 const MAX_IMAGE_CHARS = 2_500_000;
@@ -13,12 +13,8 @@ const SYSTEM_PROMPT =
   "Keep the answer short and practical.";
 
 export async function POST(request: Request) {
-  if (!rateLimit(request, "vision", 15, 10 * 60 * 1000)) {
-    return Response.json(
-      { error: "Too many photo requests. Please wait a few minutes." },
-      { status: 429 }
-    );
-  }
+  const limit = await rateLimit(request, "vision", 15, 10 * 60 * 1000);
+  if (!limit.allowed) return rateLimitResponse(limit, "Too many photo requests. Please wait a few minutes.");
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {

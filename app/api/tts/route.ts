@@ -1,4 +1,4 @@
-import { rateLimit } from "../../../lib/limit";
+import { rateLimit, rateLimitResponse } from "../../../lib/limit";
 
 const PRIMARY_MODEL = process.env.GEMINI_TTS_MODEL ?? "gemini-3.8-flash-tts";
 const FALLBACK_MODEL = "gemini-3.8-flash-lite-tts";
@@ -242,12 +242,8 @@ async function callGemini(apiKey: string, text: string): Promise<AudioResult> {
 }
 
 export async function POST(request: Request) {
-  if (!rateLimit(request, "tts", 20, 10 * 60 * 1000)) {
-    return Response.json(
-      { error: "Too many voice requests. Please wait a few minutes." },
-      { status: 429 }
-    );
-  }
+  const limit = await rateLimit(request, "tts", 20, 10 * 60 * 1000);
+  if (!limit.allowed) return rateLimitResponse(limit, "Too many voice requests. Please wait a few minutes.");
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {

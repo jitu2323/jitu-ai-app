@@ -1,10 +1,9 @@
-import { rateLimit } from "../../../../lib/limit";
+import { rateLimit, rateLimitResponse } from "../../../../lib/limit";
 import { listAvailableGeminiModels } from "../../../../lib/gemini";
 
 export async function GET(request: Request) {
-  if (!rateLimit(request, "ai-model-list", 30, 10 * 60 * 1000)) {
-    return Response.json({ error: "Too many model-list requests. Please wait." }, { status: 429 });
-  }
+  const limit = await rateLimit(request, "ai-model-list", 30, 10 * 60 * 1000);
+  if (!limit.allowed) return rateLimitResponse(limit, "Too many model-list requests. Please wait.");
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return Response.json({ error: "AI models are not configured on the server." }, { status: 503 });

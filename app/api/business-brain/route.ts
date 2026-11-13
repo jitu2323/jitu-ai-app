@@ -1,4 +1,4 @@
-import { rateLimit } from "../../../lib/limit";
+import { rateLimit, rateLimitResponse } from "../../../lib/limit";
 import { generateGeminiContent } from "../../../lib/gemini";
 import { supabaseConfigured, supabaseFetch } from "../../../lib/supabase";
 import { asBusinessRecords, calculateBusinessBrainMetrics, type BusinessRecord } from "../../../lib/business-brain-metrics";
@@ -33,9 +33,8 @@ function safeText(value: unknown, maxLength = 100) {
 }
 
 export async function POST(request: Request) {
-  if (!rateLimit(request, "business-brain", 20, 10 * 60 * 1000)) {
-    return Response.json({ error: "Too many requests. Please wait a few minutes." }, { status: 429 });
-  }
+  const limit = await rateLimit(request, "business-brain", 20, 10 * 60 * 1000);
+  if (!limit.allowed) return rateLimitResponse(limit, "Too many requests. Please wait a few minutes.");
   if (!supabaseConfigured()) return Response.json({ error: "Cloud storage is not set up." }, { status: 503 });
   const userId = await authenticatedUserId(request);
   if (!userId) return Response.json({ error: "Please log in first." }, { status: 401 });
