@@ -7,7 +7,7 @@ export default function AuthCallback() {
     async function finish() {
       const hash = new URLSearchParams(window.location.hash.slice(1));
       const error = hash.get("error_description") || hash.get("error");
-      if (error) { setMessage(decodeURIComponent(error.replace(/\+/g, " "))); return; }
+      if (error) { setMessage(error.slice(0, 300)); return; }
       const access_token = hash.get("access_token") || "";
       const refresh_token = hash.get("refresh_token") || "";
       if (!access_token || !refresh_token) { setMessage("Sign-in could not be completed. Please try again."); return; }
