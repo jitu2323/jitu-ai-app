@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decrypt, metaConfigured } from "../../../../lib/facebook";
+import { rateLimit, rateLimitResponse } from "../../../../lib/limit";
 import { supabaseConfigured, supabaseFetch } from "../../../../lib/supabase";
 import { getUserSession } from "../../../../lib/user-auth";
 
 export async function GET(request: NextRequest) {
+  const limit = await rateLimit(request, "facebook-status", 60, 10 * 60 * 1000);
+  if (!limit.allowed) return rateLimitResponse(limit, "Too many status checks. Please wait and try again.");
   const session = await getUserSession();
   const appUserId = session?.user?.id;
   if (!appUserId) return NextResponse.json({ connected: false, configured: false, authRequired: true }, { status: 401 });

@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { decrypt, encrypt, metaConfigured } from "../../../../lib/facebook";
+import { decrypt, encrypt, graph, metaConfigured } from "../../../../lib/facebook";
+import { rateLimit, rateLimitResponse } from "../../../../lib/limit";
 import { supabaseConfigured, supabaseFetch } from "../../../../lib/supabase";
 import { getUserSession } from "../../../../lib/user-auth";
 
 export async function POST(request: NextRequest) {
+  const limit = await rateLimit(request, "facebook-select", 15, 10 * 60 * 1000);
+  if (!limit.allowed) return rateLimitResponse(limit, "Too many Page selection attempts. Please wait and try again.");
   const session = await getUserSession();
   const appUserId = session?.user?.id;
   if (!appUserId) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
@@ -16,7 +19,7 @@ export async function POST(request: NextRequest) {
     const pageId = typeof body.pageId === "string" ? body.pageId : "";
     if (!pageId) return NextResponse.json({ error: "Choose a valid Facebook Page." }, { status: 400 });
 
-    const res = await fetch("https://graph.facebook.com/v26.0/me/accounts?fields=id,name,access_token,tasks&limit=100&access_token=" + encodeURIComponent(userToken));
+    const res = await graph("/me/accounts?fields=id,name,access_token,tasks&limit=100", userToken);
     const data = await res.json();
     const selected = data.data?.find((p: { id: string; access_token?: string }) => p.id === pageId && p.access_token);
     if (!res.ok || !selected) return NextResponse.json({ error: "Could not retrieve Page access. Reconnect and approve Page access." }, { status: 403 });
@@ -36,7 +39,7 @@ export async function POST(request: NextRequest) {
     });
     if (!save.ok) { console.error("Facebook connection save failed", save.status, await save.text()); return NextResponse.json({ error: "Could not save the Page connection. Check the database migration." }, { status: 502 }); }
 
-    const subscribe = await fetch("https://graph.facebook.com/v26.0/" + selected.id + "/subscribed_apps?subscribed_fields=messages,messaging_postbacks,feed&access_token=" + encodeURIComponent(selected.access_token), { method: "POST" });
+    const subscribe = await graph("/" + encodeURIComponent(selected.id) + "/subscribed_apps?subscribed_fields=messages,messaging_postbacks,feed", selected.access_token, { method: "POST" });
     if (!subscribe.ok) console.error("Meta webhook subscription failed", subscribe.status, await subscribe.text());
 
     const response = NextResponse.json({ ok: true, page: { id: selected.id, name: selected.name }, webhookSubscribed: subscribe.ok });

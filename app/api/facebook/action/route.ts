@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { decrypt } from "../../../../lib/facebook";
+import { decrypt, graph } from "../../../../lib/facebook";
+import { rateLimit, rateLimitResponse } from "../../../../lib/limit";
+import { canPerformFacebookAction } from "../../../../lib/facebook-permissions";
 import { supabaseConfigured, supabaseFetch } from "../../../../lib/supabase";
 import { getUserSession } from "../../../../lib/user-auth";
 
 type Action = "send_message" | "reply_comment" | "hide_comment" | "delete_comment";
 
 export async function POST(request: NextRequest) {
+  const limit = await rateLimit(request, "facebook-moderation", 30, 10 * 60 * 1000);
+  if (!limit.allowed) return rateLimitResponse(limit, "Too many moderation actions. Please wait and try again.");
   const session = await getUserSession();
   const appUserId = session?.user?.id;
   if (!appUserId) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
@@ -18,25 +22,26 @@ export async function POST(request: NextRequest) {
     const pageId = String(body.pageId || "");
     const targetId = String(body.targetId || "");
     const message = typeof body.message === "string" ? body.message.trim().slice(0, 2000) : "";
-    if (!["send_message", "reply_comment", "hide_comment", "delete_comment"].includes(action) || !pageId || !targetId) return NextResponse.json({ error: "Invalid moderation action." }, { status: 400 });
+    if (!["send_message", "reply_comment", "hide_comment", "delete_comment"].includes(action) || !/^\d{1,32}$/.test(pageId) || !/^[A-Za-z0-9_.-]{1,160}$/.test(targetId)) return NextResponse.json({ error: "Invalid moderation action." }, { status: 400 });
     if ((action === "send_message" || action === "reply_comment") && !message) return NextResponse.json({ error: "Write or generate a reply before sending." }, { status: 400 });
 
-    const lookup = await supabaseFetch("facebook_connections?app_user_id=eq." + encodeURIComponent(appUserId) + "&fb_user_id=eq." + encodeURIComponent(fbUserId) + "&page_id=eq." + encodeURIComponent(pageId) + "&select=page_id,page_token_encrypted&limit=1");
+    const lookup = await supabaseFetch("facebook_connections?app_user_id=eq." + encodeURIComponent(appUserId) + "&fb_user_id=eq." + encodeURIComponent(fbUserId) + "&page_id=eq." + encodeURIComponent(pageId) + "&select=page_id,page_token_encrypted,tasks&limit=1");
     if (!lookup.ok) return NextResponse.json({ error: "Could not verify Page ownership." }, { status: 502 });
     const rows = await lookup.json();
     if (!rows.length) return NextResponse.json({ error: "This Page is not connected to your JITU AI account." }, { status: 403 });
+    if (!canPerformFacebookAction(action, rows[0].tasks)) return NextResponse.json({ error: "Your Facebook account does not have the required Page task for this action." }, { status: 403 });
 
     const token = decrypt(rows[0].page_token_encrypted);
-    const url = "https://graph.facebook.com/v26.0/" + (action === "send_message" ? pageId + "/messages" : targetId) + "?access_token=" + encodeURIComponent(token);
+    const url = action === "send_message" ? "/" + encodeURIComponent(pageId) + "/messages" : "/" + encodeURIComponent(targetId);
     let response: Response;
     if (action === "send_message") {
-      response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipient: { id: targetId }, message: { text: message }, messaging_type: "RESPONSE" }) });
+      response = await graph(url, token, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipient: { id: targetId }, message: { text: message }, messaging_type: "RESPONSE" }) });
     } else if (action === "reply_comment") {
-      response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message }) });
+      response = await graph(url, token, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message }) });
     } else if (action === "hide_comment") {
-      response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_hidden: true }) });
+      response = await graph(url, token, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_hidden: true }) });
     } else {
-      response = await fetch(url, { method: "DELETE" });
+      response = await graph(url, token, { method: "DELETE" });
     }
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {

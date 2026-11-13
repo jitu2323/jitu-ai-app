@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { decrypt, encrypt, metaConfigured } from "../../../../lib/facebook";
+import { decrypt, encrypt, graph, metaConfigured } from "../../../../lib/facebook";
 import { getUserSession } from "../../../../lib/user-auth";
 
 export async function GET(request: NextRequest) {
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(target);
   }
 
-  const tokenUrl = new URL("https://graph.facebook.com/v26.0/oauth/access_token");
+  const tokenUrl = new URL("https://graph.facebook.com/v27.0/oauth/access_token");
   tokenUrl.searchParams.set("client_id", process.env.META_APP_ID || "");
   tokenUrl.searchParams.set("client_secret", process.env.META_APP_SECRET || "");
   tokenUrl.searchParams.set("redirect_uri", process.env.META_REDIRECT_URI || "");
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
   const tokenData = await tokenRes.json();
   if (!tokenRes.ok || !tokenData.access_token) { target.searchParams.set("error", "token_exchange_failed"); return NextResponse.redirect(target); }
 
-  const userRes = await fetch("https://graph.facebook.com/v26.0/me?fields=id,name&access_token=" + encodeURIComponent(tokenData.access_token));
+  const userRes = await graph("/me?fields=id,name", tokenData.access_token);
   const user = await userRes.json();
   if (!userRes.ok || !user.id) { target.searchParams.set("error", "facebook_profile_failed"); return NextResponse.redirect(target); }
 

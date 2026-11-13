@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-const GRAPH = "https://graph.facebook.com/v26.0";
+const GRAPH = "https://graph.facebook.com/v27.0";
 
 function key() {
   const value = process.env.APP_ENCRYPTION_KEY || "";
@@ -36,8 +36,12 @@ export function verify(value: string, signature: string) {
 }
 
 export async function graph(path: string, token: string, init?: RequestInit) {
-  const url = new URL(GRAPH + path);
-  if (init?.method !== "POST") url.searchParams.set("access_token", token);
+  const url = new URL(GRAPH + (path.startsWith("/") ? path : "/" + path));
+  url.searchParams.set("access_token", token);
+  const appSecret = process.env.META_APP_SECRET;
+  if (appSecret) {
+    url.searchParams.set("appsecret_proof", createHmac("sha256", appSecret).update(token).digest("hex"));
+  }
   return fetch(url, init);
 }
 

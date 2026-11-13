@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decrypt, metaConfigured } from "../../../../lib/facebook";
+import { rateLimit, rateLimitResponse } from "../../../../lib/limit";
 import { supabaseConfigured, supabaseFetch } from "../../../../lib/supabase";
 import { getUserSession } from "../../../../lib/user-auth";
 
 export async function POST(request: NextRequest) {
+  const limit = await rateLimit(request, "facebook-disconnect", 10, 10 * 60 * 1000);
+  if (!limit.allowed) return rateLimitResponse(limit, "Too many disconnect attempts. Please wait and try again.");
   const session = await getUserSession();
   const appUserId = session?.user?.id;
   if (!appUserId) return NextResponse.json({ error: "Please log in first." }, { status: 401 });
