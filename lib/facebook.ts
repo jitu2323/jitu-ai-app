@@ -47,7 +47,7 @@ export async function graph(path: string, token: string, init?: RequestInit) {
 
 export function metaConfigured() {
   const encryptionKey = process.env.APP_ENCRYPTION_KEY || "";
-  return Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET && process.env.META_REDIRECT_URI && process.env.META_WEBHOOK_VERIFY_TOKEN && /^[a-fA-F0-9]{64}$/.test(encryptionKey));
+  return Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET && process.env.META_LOGIN_CONFIG_ID && process.env.META_REDIRECT_URI && process.env.META_WEBHOOK_VERIFY_TOKEN && /^[a-fA-F0-9]{64}$/.test(encryptionKey));
 }
 
 export function appOrigin() {

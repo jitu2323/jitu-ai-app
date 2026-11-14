@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   url.searchParams.set("redirect_uri", redirect);
   url.searchParams.set("state", state);
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", ["public_profile", "pages_show_list", "pages_read_engagement", "pages_read_user_content", "pages_messaging", "pages_manage_metadata", "pages_manage_engagement"].join(","));
+  url.searchParams.set("config_id", process.env.META_LOGIN_CONFIG_ID!);
 
   const res = NextResponse.json({ url: url.toString() });
   // Bind OAuth state to the currently authenticated JITU AI account.

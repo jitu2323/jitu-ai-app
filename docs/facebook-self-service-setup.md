@@ -18,6 +18,7 @@ Configure these as server-side Vercel environment variables for Production. Use 
 
 - `META_APP_ID`: Meta app ID.
 - `META_APP_SECRET`: Meta app secret; server-only.
+- `META_LOGIN_CONFIG_ID`: Configuration ID for the Meta **JITU AI Page Moderator** Facebook Login for Business configuration. This is an app configuration identifier, not a secret; keep it server-side with the other Meta settings.
 - `META_REDIRECT_URI`: `https://jituai.host/api/facebook/callback`.
 - `META_WEBHOOK_VERIFY_TOKEN`: a long random value that exactly matches the token entered in Meta Webhooks.
 - `NEXT_PUBLIC_APP_URL`: `https://jituai.host`.
@@ -32,12 +33,12 @@ Do not paste secrets into GitHub, source files, or chat.
 ## Meta Developer configuration
 
 1. Open the Meta app **JITU AI Moderator**.
-2. Add/configure the Facebook Login and Pages/Messenger products required by the moderator.
+2. Add/configure the Facebook Login for Business configuration used by the moderator. The login URL sends its `config_id`; Page permissions are defined by that configuration rather than a manually supplied `scope` list.
 3. Add this exact valid OAuth redirect URI: `https://jituai.host/api/facebook/callback`.
 4. Configure the Page webhook callback: `https://jituai.host/api/facebook/webhook`.
 5. Enter the same `META_WEBHOOK_VERIFY_TOKEN` value in Meta Webhooks.
 6. Subscribe to the Page fields required by the app, including `messages`, `messaging_postbacks`, and `feed`.
-7. Request and verify the required permissions: `pages_show_list`, `pages_read_engagement`, `pages_read_user_content`, `pages_messaging`, `pages_manage_metadata`, and `pages_manage_engagement`.
+7. The `JITU AI Page Moderator` configuration requests `pages_show_list`, `pages_read_engagement`, `pages_read_user_content`, `pages_messaging`, `pages_manage_metadata`, and `pages_manage_engagement`. Standard access is limited to app roles; request Advanced Access through App Review before serving other businesses.
 8. Complete Meta App Review and Business Verification where Meta requires them before allowing users outside the app's roles to connect Pages.
 
 Meta may change permission names, access levels, review requirements, or API behavior. Verify the current requirements in the Meta dashboard before release.
