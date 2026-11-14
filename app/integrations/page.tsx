@@ -13,6 +13,7 @@ type FacebookStatus = {
   unavailable?: boolean;
   page?: Page;
 };
+type PageListState = "not-loaded" | "empty" | "ready" | "error";
 
 const COPY = {
   en: {
@@ -25,7 +26,9 @@ const COPY = {
     opening: "Opening Facebook…", continueFacebook: "Continue with Facebook", adminSetup: "The JITU AI administrator must finish the Meta app setup and review before Page owners can connect.",
     connectedPage: "CONNECTED PAGE", pageId: "Page ID", disconnect: "Disconnect Page", disconnectConfirm: "Disconnect this Facebook Page from JITU AI?",
     choosePage: "Choose a Facebook Page", selectPage: "Select a Page…", connectSelected: "Connect selected Page",
-    authorized: "Facebook authorization succeeded. Choose the Page you want JITU AI to moderate.",
+    noPages: "No Facebook Pages are available to this account. Sign in with the Facebook profile that manages your business Page, or ask a Page admin to grant this profile access.",
+    pagesUnavailable: "JITU AI could not load your Facebook Pages. Reconnect Facebook and check that this profile has Page access.",
+    authorized: "Facebook authorization succeeded. Choose a Page below if one is available.",
     pageConnected: "Page connected. JITU AI can receive events allowed by the permissions you approved.", webhookSetup: "Page connected, but Meta webhook subscription failed. Check the Page permissions and webhook setup.",
     disconnected: "Facebook Page disconnected from this JITU AI account.", connectFailed: "Could not start Facebook connection. Please try again.",
     pageFailed: "Could not connect that Page. Reconnect Facebook and try again.", disconnectFailed: "Could not disconnect the Page. Please try again.",
@@ -49,7 +52,9 @@ const COPY = {
     opening: "Facebook খোলা হচ্ছে…", continueFacebook: "Facebook দিয়ে চালিয়ে যান", adminSetup: "Page সংযোগ চালুর আগে JITU AI অ্যাডমিনকে Meta অ্যাপ সেটআপ ও রিভিউ সম্পন্ন করতে হবে।",
     connectedPage: "সংযুক্ত PAGE", pageId: "Page ID", disconnect: "Page বিচ্ছিন্ন করুন", disconnectConfirm: "এই Facebook Page-টি JITU AI থেকে বিচ্ছিন্ন করবেন?",
     choosePage: "Facebook Page বাছুন", selectPage: "একটি Page নির্বাচন করুন…", connectSelected: "নির্বাচিত Page সংযুক্ত করুন",
-    authorized: "Facebook অনুমোদন সম্পন্ন হয়েছে। JITU AI-তে কোন Page পরিচালনা করবেন সেটি বাছুন।",
+    noPages: "এই Facebook account-এ কোনো Page পাওয়া যায়নি। আপনার ব্যবসার Page পরিচালনা করেন এমন Facebook profile দিয়ে লগইন করুন, অথবা Page admin-কে এই profile-এ access দিতে বলুন।",
+    pagesUnavailable: "JITU AI আপনার Facebook Page তালিকা আনতে পারেনি। Facebook আবার সংযুক্ত করুন এবং এই profile-এ Page access আছে কি না দেখুন।",
+    authorized: "Facebook অনুমোদন সম্পন্ন হয়েছে। Page পাওয়া গেলে নিচে সেটি বেছে নিন।",
     pageConnected: "Page সংযুক্ত হয়েছে। আপনার অনুমোদিত permission অনুযায়ী JITU AI এখন event পেতে পারবে।", webhookSetup: "Page সংযুক্ত হয়েছে, তবে Meta webhook চালু হয়নি। Page permission ও webhook setup যাচাই করুন।",
     disconnected: "এই JITU AI অ্যাকাউন্ট থেকে Facebook Page বিচ্ছিন্ন হয়েছে।", connectFailed: "Facebook সংযোগ শুরু হয়নি। আবার চেষ্টা করুন।",
     pageFailed: "Page সংযুক্ত করা যায়নি। Facebook আবার সংযুক্ত করে চেষ্টা করুন।", disconnectFailed: "Page বিচ্ছিন্ন করা যায়নি। আবার চেষ্টা করুন।",
@@ -84,6 +89,7 @@ function callbackMessage(code: string, t: (typeof COPY)[Language]) {
 
 export default function Integrations() {
   const [pages, setPages] = useState<Page[]>([]);
+  const [pageListState, setPageListState] = useState<PageListState>("not-loaded");
   const [selected, setSelected] = useState("");
   const [status, setStatus] = useState<FacebookStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -99,24 +105,34 @@ export default function Integrations() {
       if (response.status === 401 || data.authRequired) {
         setStatus({ connected: false, configured: false, authRequired: true });
         setPages([]);
+        setPageListState("not-loaded");
         return;
       }
       if (!response.ok) {
         setStatus({ connected: false, configured: false, unavailable: true });
         setPages([]);
+        setPageListState("not-loaded");
         return;
       }
       setStatus(data);
       if (!data.connected && data.configured) {
         const pageResponse = await fetch("/api/facebook/pages", { cache: "no-store" });
         const pageData = await pageResponse.json();
-        setPages(pageResponse.ok && Array.isArray(pageData.pages) ? pageData.pages : []);
+        if (!pageResponse.ok || !Array.isArray(pageData.pages)) {
+          setPages([]);
+          setPageListState("error");
+        } else {
+          setPages(pageData.pages);
+          setPageListState(pageData.pages.length > 0 ? "ready" : "empty");
+        }
       } else {
         setPages([]);
+        setPageListState("not-loaded");
       }
     } catch {
       setStatus({ connected: false, configured: false, unavailable: true });
       setPages([]);
+      setPageListState("not-loaded");
     }
   }, []);
 
@@ -254,6 +270,8 @@ export default function Integrations() {
         </select>
         <button disabled={!selected || busy} onClick={choosePage} className="integration-primary-button">{t.connectSelected}</button>
       </div>}
+      {!status?.connected && pageListState === "empty" && <p role="status" className="integration-message">{t.noPages}</p>}
+      {!status?.connected && pageListState === "error" && <p role="status" className="integration-message">{t.pagesUnavailable}</p>}
       {message && <p role="status" className="integration-message">{message}</p>}
     </section>
 
