@@ -25,8 +25,10 @@ Configure these as server-side Vercel environment variables for Production. Use 
 - `APP_ENCRYPTION_KEY`: stable, high-entropy encryption key used to encrypt stored Page access tokens. Keep it unchanged; rotating it without re-encrypting stored tokens makes existing connections unreadable.
 - `GEMINI_API_KEY`: server-side Gemini key used to prepare reply drafts and, only when the Page owner enables AI reply mode, generate grounded Messenger replies.
 - `GEMINI_MODEL`: optional supported Gemini model override.
+- `OPENAI_API_KEY`: optional server-side OpenAI key for the Messenger AI provider selector. The default model is `gpt-6-luna`; override with `OPENAI_MESSENGER_MODEL`.
+- `ANTHROPIC_API_KEY`: optional server-side Anthropic key for the Messenger AI provider selector. The default model is `claude-haiku-5-5`; override with `ANTHROPIC_MESSENGER_MODEL`.
 
-The app also requires its existing Supabase server configuration (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`) and the publishable/anon key used by Supabase Auth. Never expose the Supabase secret key, Meta App Secret, Gemini API key, webhook token, or encryption key in client-side code or a `NEXT_PUBLIC_` variable.
+The app also requires its existing Supabase server configuration (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`) and the publishable/anon key used by Supabase Auth. Never expose the Supabase secret key, Meta App Secret, Gemini, OpenAI, or Anthropic API keys, webhook token, or encryption key in client-side code or a `NEXT_PUBLIC_` variable.
 
 Do not paste secrets into GitHub, source files, or chat.
 
@@ -74,7 +76,7 @@ Connecting a Page does not sign the person into JITU AI. The server associates a
 - Gemini-powered editable reply drafts.
 - Human-approved Messenger replies and comment replies.
 - Separate hide and delete actions; delete requires confirmation.
-- Optional Messenger auto-replies, off by default. A Page owner can choose exact FAQ answers or AI mode. AI mode sends the incoming text and owner-provided business facts/FAQs to Gemini, then sends only a routine reply it judges fully supported by those facts. Sensitive, financial, inventory, order, delivery, return, warranty, complaint, personal-information, uncertain, and attachment messages stay in the manual inbox. Repeated webhook deliveries are deduplicated; the same sender gets at most one auto-reply per five minutes. Comments are never auto-replied to. Keyed deduplication/cooldown records are cleaned up after 30 days on a subsequent Page webhook.
+- Optional Messenger auto-replies, off by default. A Page owner can choose exact FAQ answers or AI mode and select a configured Gemini, OpenAI GPT, or Anthropic Claude provider. AI mode sends the incoming text and owner-provided business facts/FAQs only to the selected provider, then sends only a routine English reply it judges fully supported by those facts. Sensitive, financial, inventory, order, delivery, return, warranty, complaint, personal-information, uncertain, and attachment messages stay in the manual inbox. Repeated webhook deliveries are deduplicated; the same sender gets at most one auto-reply per five minutes. Comments are never auto-replied to. Keyed deduplication/cooldown records are cleaned up after 30 days on a subsequent Page webhook.
 
 AI-generated drafts are never sent automatically. AI Messenger replies require separate owner opt-in and use only the business facts configured for that Page; no reply is sent when context is missing or the model cannot produce a validated structured answer. FAQ auto-replies also require explicit owner opt-in. No automatic comment moderation is enabled. The inbox is not a complete historical Messenger inbox. Actions remain subject to Meta permissions, Page task access, app review, and API availability.
 

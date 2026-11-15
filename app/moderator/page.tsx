@@ -7,7 +7,8 @@ type EventPayload = { field?: string; value?: { comment_id?: string; item?: stri
 type EventRow = { id: number; page_id: string; object: string; event: EventPayload; received_at: string };
 type DraftState = { text: string; busy: boolean; error?: string; done?: string };
 type AutoReplyFaq = { id: string; enabled: boolean; triggers: string[]; answer: string };
-type AutoReplySettings = { enabled: boolean; mode: "faq" | "ai"; businessContext: string; faqs: AutoReplyFaq[] };
+type AiProvider = { id: "gemini" | "openai" | "anthropic"; label: string; model: string; configured: boolean; keyVariable: string };
+type AutoReplySettings = { enabled: boolean; mode: "faq" | "ai"; provider: AiProvider["id"]; businessContext: string; faqs: AutoReplyFaq[] };
 type FacebookPage = { id: string; name: string };
 
 function eventDetails(row: EventRow) {
@@ -40,7 +41,8 @@ export default function ModeratorInbox() {
   const [drafts, setDrafts] = useState<Record<number, DraftState>>({});
   const [notice, setNotice] = useState("");
   const [autoReplyPage, setAutoReplyPage] = useState<FacebookPage | null>(null);
-  const [autoReply, setAutoReply] = useState<AutoReplySettings>({ enabled: false, mode: "faq", businessContext: "", faqs: [] });
+  const [autoReply, setAutoReply] = useState<AutoReplySettings>({ enabled: false, mode: "faq", provider: "gemini", businessContext: "", faqs: [] });
+  const [aiProviders, setAiProviders] = useState<AiProvider[]>([]);
   const [autoReplyLoading, setAutoReplyLoading] = useState(true);
   const [autoReplySaving, setAutoReplySaving] = useState(false);
   const [autoReplyError, setAutoReplyError] = useState("");
@@ -69,9 +71,11 @@ export default function ModeratorInbox() {
       const response = await fetch("/api/facebook/auto-reply?pageId=" + encodeURIComponent(page.id), { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load auto-reply settings.");
+      setAiProviders(Array.isArray(data.providers) ? data.providers : []);
       setAutoReply({
         enabled: data.settings?.enabled === true,
         mode: data.settings?.mode === "ai" ? "ai" : "faq",
+        provider: data.settings?.provider === "openai" || data.settings?.provider === "anthropic" ? data.settings.provider : "gemini",
         businessContext: typeof data.settings?.businessContext === "string" ? data.settings.businessContext : "",
         faqs: Array.isArray(data.settings?.faqs) ? data.settings.faqs : [],
       });
@@ -92,8 +96,9 @@ export default function ModeratorInbox() {
       return;
     }
     if (autoReply.enabled) {
+      const providerLabel = aiProviders.find(provider => provider.id === autoReply.provider)?.label || "the selected AI provider";
       const confirmation = autoReply.mode === "ai"
-        ? "Enable AI Messenger replies for " + autoReplyPage.name + "? Incoming customer text and the business facts/FAQs you provide will be sent to Google Gemini. JITU AI sends only replies it judges to be routine and supported by those facts. Pricing, payments, stock, orders, delivery, returns, complaints, personal information, unclear questions, and attachments stay manual. AI may still make mistakes. You can switch it off at any time."
+        ? "Enable AI Messenger replies for " + autoReplyPage.name + "? Incoming customer text and the business facts/FAQs you provide will be sent to " + providerLabel + ". Replies will be in English. JITU AI sends only replies it judges to be routine and supported by those facts. Pricing, payments, stock, orders, delivery, returns, complaints, personal information, unclear questions, and attachments stay manual. AI may still make mistakes. You can switch it off at any time."
         : "Keep automatic Messenger replies enabled for " + autoReplyPage.name + "? JITU AI will send only the exact answers you save for matching FAQ triggers. Price, payment, stock, order, return, personal-information, ambiguous, and attachment messages stay manual. You can switch auto-reply off at any time.";
       if (!window.confirm(confirmation)) return;
     }
@@ -103,11 +108,12 @@ export default function ModeratorInbox() {
       const response = await fetch("/api/facebook/auto-reply", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pageId: autoReplyPage.id, enabled: autoReply.enabled, mode: autoReply.mode, businessContext: autoReply.businessContext, faqs: autoReply.faqs }),
+        body: JSON.stringify({ pageId: autoReplyPage.id, enabled: autoReply.enabled, mode: autoReply.mode, provider: autoReply.provider, businessContext: autoReply.businessContext, faqs: autoReply.faqs }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save auto-reply settings.");
-      setAutoReply({ enabled: data.settings.enabled === true, mode: data.settings.mode === "ai" ? "ai" : "faq", businessContext: data.settings.businessContext || "", faqs: data.settings.faqs || [] });
+      setAutoReply({ enabled: data.settings.enabled === true, mode: data.settings.mode === "ai" ? "ai" : "faq", provider: data.settings.provider === "openai" || data.settings.provider === "anthropic" ? data.settings.provider : "gemini", businessContext: data.settings.businessContext || "", faqs: data.settings.faqs || [] });
+      if (Array.isArray(data.providers)) setAiProviders(data.providers);
       setAutoReplyNotice("Settings saved. " + (data.settings.mode === "ai" ? "AI" : "FAQ") + " auto-reply is " + (data.settings.enabled ? "on" : "off") + ".");
     } catch (e) { setAutoReplyError(e instanceof Error ? e.message : "Could not save auto-reply settings."); }
     finally { setAutoReplySaving(false); }
@@ -171,7 +177,7 @@ export default function ModeratorInbox() {
     {error && <p role="alert" className="mt-4 rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-sm text-rose-200">{error}</p>}
     <section className="mt-6 rounded-2xl border border-white/10 bg-slate-900/70 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><p className="text-xs font-bold tracking-[.2em] text-cyan-300">OPTIONAL · OWNER CONTROLLED</p><h2 className="mt-2 text-xl font-bold text-white">Automatic Messenger replies</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">FAQ mode পাঠায় তোমার save করা হুবহু উত্তর। AI mode incoming text বুঝে, তোমার দেওয়া business facts থেকে routine reply লিখে। Unknown বা sensitive প্রশ্ন মানুষ দেখবে। / FAQ mode sends your exact saved answer. AI mode understands routine text using your business facts. Unknown or sensitive questions stay manual.</p></div>
+        <div><p className="text-xs font-bold tracking-[.2em] text-cyan-300">OPTIONAL · OWNER CONTROLLED</p><h2 className="mt-2 text-xl font-bold text-white">Automatic Messenger replies</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">FAQ mode পাঠায় তোমার save করা হুবহু উত্তর। AI mode incoming text বুঝে, তোমার দেওয়া business facts থেকে English reply লিখে। Unknown বা sensitive প্রশ্ন মানুষ দেখবে। / FAQ mode sends your exact saved answer. AI mode understands routine text and replies in English using your business facts. Unknown or sensitive questions stay manual.</p></div>
         {autoReplyPage && <span className="rounded-full border border-white/15 px-3 py-1 text-xs font-semibold text-slate-300">{autoReply.enabled ? "ON" : "OFF"} · {autoReply.mode === "ai" ? "AI" : "FAQ"} · {autoReplyPage.name}</span>}
       </div>
       {autoReplyLoading ? <p className="mt-4 text-sm text-slate-400">Loading Page settings…</p> : autoReplyPage ? <>
@@ -180,9 +186,10 @@ export default function ModeratorInbox() {
           Enable automatic replies / স্বয়ংক্রিয় উত্তর চালু করুন
         </label>
         <label className="mt-4 block text-xs font-medium text-slate-300">Reply mode / উত্তরের ধরন<select value={autoReply.mode} onChange={event => setAutoReply(current => ({ ...current, mode: event.target.value === "ai" ? "ai" : "faq" }))} className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 p-3 text-sm text-white outline-none focus:border-cyan-300"><option value="faq">Exact saved FAQ answer / FAQ-এর হুবহু উত্তর</option><option value="ai">AI understands routine messages / AI দিয়ে সাধারণ message-এর উত্তর</option></select></label>
-        {autoReply.mode === "ai" && <div className="mt-4 rounded-xl border border-violet-300/20 bg-violet-300/5 p-3 sm:p-4">
+        {autoReply.mode === "ai" && <div className="mt-4 space-y-4 rounded-xl border border-violet-300/20 bg-violet-300/5 p-3 sm:p-4">
+          <label className="block text-xs font-semibold text-slate-200">AI model / AI মডেল<select value={autoReply.provider} onChange={event => setAutoReply(current => ({ ...current, provider: event.target.value === "openai" || event.target.value === "anthropic" ? event.target.value : "gemini" }))} className="mt-2 w-full rounded-xl border border-white/15 bg-slate-950 p-3 text-sm text-white outline-none focus:border-violet-300">{aiProviders.map(provider => <option key={provider.id} value={provider.id} disabled={!provider.configured}>{provider.label} · {provider.model}{provider.configured ? " · Ready" : " · API key needed"}</option>)}</select>{aiProviders.find(provider => provider.id === autoReply.provider && !provider.configured) && <span className="mt-2 block font-normal text-amber-200">Add {aiProviders.find(provider => provider.id === autoReply.provider)?.keyVariable} to the server environment to use this model.</span>}</label>
           <label className="block text-xs font-semibold text-slate-200">Approved business facts for AI / AI-কে জানাতে business-এর তথ্য<textarea value={autoReply.businessContext} maxLength={3000} onChange={event => setAutoReply(current => ({ ...current, businessContext: event.target.value.slice(0, 3000) }))} placeholder="Business name, what you sell, confirmed opening hours, and basic service information. Do not add customer personal data." rows={5} className="mt-2 w-full rounded-xl border border-white/15 bg-slate-950 p-3 text-sm text-white outline-none focus:border-violet-300" /></label>
-          <p className="mt-2 text-xs leading-5 text-slate-400">কমপক্ষে ২০ অক্ষরের owner-approved facts দিন। AI incoming customer message ও এই facts/FAQ Google Gemini-তে পাঠাবে। তথ্য থেকে নিশ্চিত উত্তর না পেলে, অথবা দাম/পেমেন্ট/স্টক/অর্ডার/ডেলিভারি/রিফান্ড/অভিযোগ/ব্যক্তিগত তথ্য হলে AI reply পাঠাবে না।</p>
+          <p className="text-xs leading-5 text-slate-400">কমপক্ষে ২০ অক্ষরের owner-approved facts দিন। Incoming message ও এই facts/FAQ বাছাই করা provider-এ পাঠানো হবে। তথ্য থেকে নিশ্চিত উত্তর না পেলে, অথবা দাম/পেমেন্ট/স্টক/অর্ডার/ডেলিভারি/রিফান্ড/অভিযোগ/ব্যক্তিগত তথ্য হলে AI reply পাঠাবে না।</p>
         </div>}
         <div className="mt-4 space-y-3">
           {autoReply.faqs.map((faq, index) => <article key={faq.id} className="rounded-xl border border-white/10 p-3 sm:p-4">

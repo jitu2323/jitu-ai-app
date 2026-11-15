@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { after, NextRequest, NextResponse } from "next/server";
 import { decrypt, graph } from "../../../../lib/facebook";
 import { isSensitiveAutoReplyTopic, matchAutoReplyFaq } from "../../../../lib/facebook-auto-reply";
-import { generateSafeMessengerReply } from "../../../../lib/facebook-auto-reply-ai";
+import { generateSafeMessengerReply, isMessengerAiProvider } from "../../../../lib/facebook-auto-reply-ai";
 import { canPerformFacebookAction } from "../../../../lib/facebook-permissions";
 import { supabaseConfigured, supabaseFetch } from "../../../../lib/supabase";
 
@@ -81,7 +81,7 @@ async function setAutoReplyDeliveryStatus(appUserId: string, id: string, status:
   } catch { console.error("Facebook auto-reply delivery status could not be saved"); }
 }
 
-async function sendAutoReply(pageId: string, appUserId: string, messageEvent: MessengerEvent, connection: PageConnection, settings: { enabled?: boolean; mode?: string; businessContext?: unknown; faqs?: unknown }) {
+async function sendAutoReply(pageId: string, appUserId: string, messageEvent: MessengerEvent, connection: PageConnection, settings: { enabled?: boolean; mode?: string; provider?: unknown; businessContext?: unknown; faqs?: unknown }) {
   const message = messageEvent.message;
   const senderId = messageEvent.sender?.id || "";
   const messageId = message?.mid || "";
@@ -103,6 +103,7 @@ async function sendAutoReply(pageId: string, appUserId: string, messageEvent: Me
   if (mode === "ai") {
     try {
       reply = await generateSafeMessengerReply({
+        provider: isMessengerAiProvider(settings.provider) ? settings.provider : "gemini",
         message: text,
         businessContext: settings.businessContext as string,
         faqs: Array.isArray(settings.faqs) ? settings.faqs : [],
@@ -154,7 +155,7 @@ async function processAutoReplies(pending: PendingEvent[], owners: PageConnectio
     console.error("Facebook auto-reply settings lookup failed", settingsResponse.status);
     return;
   }
-  const savedSettings = await settingsResponse.json() as { app_user_id: string; id: string; data?: { enabled?: boolean; mode?: string; businessContext?: unknown; faqs?: unknown } }[];
+  const savedSettings = await settingsResponse.json() as { app_user_id: string; id: string; data?: { enabled?: boolean; mode?: string; provider?: unknown; businessContext?: unknown; faqs?: unknown } }[];
   const settingsByOwner = new Map(savedSettings.map((row) => [row.app_user_id + ":" + row.id, row.data || {}]));
 
   const oldDeliveryCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -166,7 +167,7 @@ async function processAutoReplies(pending: PendingEvent[], owners: PageConnectio
   );
   if (!cleanup.ok) console.error("Expired Facebook auto-reply records could not be removed", cleanup.status);
 
-  const candidates: { pageId: string; connection: PageConnection; event: MessengerEvent; settings: { enabled?: boolean; mode?: string; businessContext?: unknown; faqs?: unknown } }[] = [];
+  const candidates: { pageId: string; connection: PageConnection; event: MessengerEvent; settings: { enabled?: boolean; mode?: string; provider?: unknown; businessContext?: unknown; faqs?: unknown } }[] = [];
   for (const pendingEvent of pending) {
     if (pendingEvent.object !== "messaging") continue;
     const event = pendingEvent.event as MessengerEvent;
