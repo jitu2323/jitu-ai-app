@@ -1,14 +1,17 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { after, NextRequest, NextResponse } from "next/server";
 import { decrypt, graph } from "../../../../lib/facebook";
-import { matchAutoReplyFaq } from "../../../../lib/facebook-auto-reply";
+import { isSensitiveAutoReplyTopic, matchAutoReplyFaq } from "../../../../lib/facebook-auto-reply";
+import { generateSafeMessengerReply } from "../../../../lib/facebook-auto-reply-ai";
 import { canPerformFacebookAction } from "../../../../lib/facebook-permissions";
 import { supabaseConfigured, supabaseFetch } from "../../../../lib/supabase";
+
+export const maxDuration = 30;
 
 type MessengerEvent = {
   sender?: { id?: string };
   recipient?: { id?: string };
-  message?: { mid?: string; text?: string; is_echo?: boolean; is_deleted?: boolean };
+  message?: { mid?: string; text?: string; is_echo?: boolean; is_deleted?: boolean; attachments?: unknown[] };
   postback?: { title?: string };
 };
 
@@ -68,7 +71,7 @@ async function claimAutoReplyCooldown(appUserId: string, pageId: string, senderI
   return updatedRows.length > 0;
 }
 
-async function setAutoReplyDeliveryStatus(appUserId: string, id: string, status: "sent" | "failed" | "skipped_cooldown") {
+async function setAutoReplyDeliveryStatus(appUserId: string, id: string, status: "sent" | "failed" | "skipped_cooldown" | "manual_review") {
   try {
     const response = await supabaseFetch(
       "facebook_auto_reply_records?app_user_id=eq." + encodeURIComponent(appUserId) + "&kind=eq.facebook_auto_reply_delivery&id=eq." + encodeURIComponent(id),
@@ -78,21 +81,38 @@ async function setAutoReplyDeliveryStatus(appUserId: string, id: string, status:
   } catch { console.error("Facebook auto-reply delivery status could not be saved"); }
 }
 
-async function sendAutoReply(pageId: string, appUserId: string, messageEvent: MessengerEvent, connection: PageConnection, settings: { enabled?: boolean; faqs?: unknown }) {
+async function sendAutoReply(pageId: string, appUserId: string, messageEvent: MessengerEvent, connection: PageConnection, settings: { enabled?: boolean; mode?: string; businessContext?: unknown; faqs?: unknown }) {
   const message = messageEvent.message;
   const senderId = messageEvent.sender?.id || "";
   const messageId = message?.mid || "";
   const text = typeof message?.text === "string" ? message.text.trim().slice(0, 2000) : "";
-  if (!settings.enabled || message?.is_echo || message?.is_deleted || !text || !/^\d{1,32}$/.test(senderId) || !messageId || messageId.length > 300) return false;
+  if (!settings.enabled || message?.is_echo || message?.is_deleted || message?.attachments?.length || !text || !/^\d{1,32}$/.test(senderId) || !messageId || messageId.length > 300) return false;
   if (messageEvent.recipient?.id && messageEvent.recipient.id !== pageId) return false;
   if (!canPerformFacebookAction("send_message", connection.tasks)) return false;
-  const faq = matchAutoReplyFaq(text, settings.faqs);
-  if (!faq) return false;
+  const mode = settings.mode === "ai" ? "ai" : "faq";
+  if (mode === "ai" && (isSensitiveAutoReplyTopic(text) || typeof settings.businessContext !== "string" || settings.businessContext.trim().length < 20)) return false;
+  const faq = mode === "faq" ? matchAutoReplyFaq(text, settings.faqs) : null;
+  if (mode === "faq" && !faq) return false;
 
   let deliveryId: string | null = null;
   try { deliveryId = await claimAutoReply(appUserId, pageId, messageId); }
   catch { console.error("Facebook auto-reply could not claim the incoming message"); }
   if (!deliveryId) return false;
+
+  let reply = faq?.answer || "";
+  if (mode === "ai") {
+    try {
+      reply = await generateSafeMessengerReply({
+        message: text,
+        businessContext: settings.businessContext as string,
+        faqs: Array.isArray(settings.faqs) ? settings.faqs : [],
+      }) || "";
+    } catch { console.error("Facebook AI auto-reply processing failed"); }
+    if (!reply) {
+      await setAutoReplyDeliveryStatus(appUserId, deliveryId, "manual_review");
+      return false;
+    }
+  }
 
   let cooldownClaimed = false;
   try { cooldownClaimed = await claimAutoReplyCooldown(appUserId, pageId, senderId); }
@@ -107,7 +127,7 @@ async function sendAutoReply(pageId: string, appUserId: string, messageEvent: Me
     const response = await graph("/" + encodeURIComponent(pageId) + "/messages", token, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ recipient: { id: senderId }, message: { text: faq.answer }, messaging_type: "RESPONSE" }),
+      body: JSON.stringify({ recipient: { id: senderId }, message: { text: reply }, messaging_type: "RESPONSE" }),
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) {
@@ -134,7 +154,7 @@ async function processAutoReplies(pending: PendingEvent[], owners: PageConnectio
     console.error("Facebook auto-reply settings lookup failed", settingsResponse.status);
     return;
   }
-  const savedSettings = await settingsResponse.json() as { app_user_id: string; id: string; data?: { enabled?: boolean; faqs?: unknown } }[];
+  const savedSettings = await settingsResponse.json() as { app_user_id: string; id: string; data?: { enabled?: boolean; mode?: string; businessContext?: unknown; faqs?: unknown } }[];
   const settingsByOwner = new Map(savedSettings.map((row) => [row.app_user_id + ":" + row.id, row.data || {}]));
 
   const oldDeliveryCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -146,17 +166,20 @@ async function processAutoReplies(pending: PendingEvent[], owners: PageConnectio
   );
   if (!cleanup.ok) console.error("Expired Facebook auto-reply records could not be removed", cleanup.status);
 
-  const candidates: { pageId: string; connection: PageConnection; event: MessengerEvent; settings: { enabled?: boolean; faqs?: unknown } }[] = [];
+  const candidates: { pageId: string; connection: PageConnection; event: MessengerEvent; settings: { enabled?: boolean; mode?: string; businessContext?: unknown; faqs?: unknown } }[] = [];
   for (const pendingEvent of pending) {
     if (pendingEvent.object !== "messaging") continue;
     const event = pendingEvent.event as MessengerEvent;
-    if (!event?.message || event.message.is_echo || event.message.is_deleted || !event.message.text) continue;
+    if (!event?.message || event.message.is_echo || event.message.is_deleted || event.message.attachments?.length || !event.message.text) continue;
     const activeOwners = owners.filter((connection) => connection.page_id === pendingEvent.page_id && settingsByOwner.get(connection.app_user_id + ":" + connection.page_id)?.enabled === true);
     // If multiple JITU accounts enabled auto-reply for one Page, leave it for a human instead of sending duplicates.
     if (activeOwners.length !== 1) continue;
     const connection = activeOwners[0];
     const settings = settingsByOwner.get(connection.app_user_id + ":" + connection.page_id) || {};
-    if (!matchAutoReplyFaq(event.message.text.slice(0, 2000), settings.faqs)) continue;
+    const mode = settings.mode === "ai" ? "ai" : "faq";
+    const text = event.message.text.slice(0, 2000);
+    if (mode === "faq" && !matchAutoReplyFaq(text, settings.faqs)) continue;
+    if (mode === "ai" && (isSensitiveAutoReplyTopic(text) || typeof settings.businessContext !== "string" || settings.businessContext.trim().length < 20)) continue;
     candidates.push({ pageId: pendingEvent.page_id, connection, event, settings });
   }
 

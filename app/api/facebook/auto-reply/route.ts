@@ -9,6 +9,7 @@ const KIND = "facebook_auto_reply";
 const STORAGE = "facebook_auto_reply_records";
 const PAGE_ID_RE = /^\d{1,32}$/;
 const FAQ_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_BUSINESS_CONTEXT_LENGTH = 3000;
 type OwnedPageResult =
   | { ok: true; page: { page_id: string; page_name: string } }
   | { ok: false; error: string; status: number };
@@ -63,10 +64,14 @@ export async function GET(request: NextRequest) {
       "&id=eq." + encodeURIComponent(pageId) + "&select=data&limit=1"
     );
     if (!result.ok) return fail("Could not load auto-reply settings.", 502);
-    const rows = await result.json() as { data?: { enabled?: boolean; faqs?: unknown } }[];
+    const rows = await result.json() as { data?: { enabled?: boolean; mode?: string; businessContext?: unknown; faqs?: unknown } }[];
     const stored = rows[0]?.data;
     const faqs = readFaqs(stored?.faqs) || [];
-    const settings = { enabled: stored?.enabled === true && faqs.some((faq) => faq.enabled && faq.answer && faq.triggers.length), faqs };
+    const mode = stored?.mode === "ai" ? "ai" : "faq";
+    const businessContext = typeof stored?.businessContext === "string" ? stored.businessContext.slice(0, MAX_BUSINESS_CONTEXT_LENGTH) : "";
+    const hasEnabledFaq = faqs.some((faq) => faq.enabled && faq.answer && faq.triggers.length);
+    const enabled = stored?.enabled === true && (mode === "ai" ? businessContext.trim().length >= 20 : hasEnabledFaq);
+    const settings = { enabled, mode, businessContext, faqs };
     return NextResponse.json({ page: { id: owned.page.page_id, name: owned.page.page_name }, settings }, { headers: { "Cache-Control": "private, no-store, max-age=0" } });
   } catch {
     return fail("Please reconnect your Facebook account and try again.", 401);
@@ -85,19 +90,23 @@ export async function PUT(request: NextRequest) {
     const body = await request.json();
     const pageId = typeof body.pageId === "string" ? body.pageId : "";
     if (typeof body.enabled !== "boolean") return fail("Choose whether auto-reply should be on or off.");
-    const faqs = readFaqs(body.faqs, body.enabled === true);
+    if (body.mode !== undefined && body.mode !== "faq" && body.mode !== "ai") return fail("Choose FAQ or AI reply mode.");
+    const mode = body.mode === "ai" ? "ai" : "faq";
+    const businessContext = typeof body.businessContext === "string" ? body.businessContext.trim().slice(0, MAX_BUSINESS_CONTEXT_LENGTH) : "";
+    const faqs = readFaqs(body.faqs, body.enabled === true && mode === "faq");
     if (!faqs) return fail("Check each FAQ. Use up to 20 rules, 8 triggers, and a 500-character answer per rule.");
-    if (body.enabled && !faqs.some((faq) => faq.enabled && faq.triggers.length && faq.answer)) return fail("Add at least one complete, enabled FAQ before turning auto-reply on.");
+    if (body.enabled && mode === "faq" && !faqs.some((faq) => faq.enabled && faq.triggers.length && faq.answer)) return fail("Add at least one complete, enabled FAQ before turning FAQ auto-reply on.");
+    if (body.enabled && mode === "ai" && businessContext.length < 20) return fail("Add at least 20 characters of approved business facts before enabling AI replies.");
     const owned = await getOwnedPage(request, appUserId, pageId);
     if (!owned.ok) return fail(owned.error, owned.status);
 
     const result = await supabaseFetch(STORAGE + "?on_conflict=app_user_id,kind,id", {
       method: "POST",
       headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify([{ app_user_id: appUserId, kind: KIND, id: pageId, data: { enabled: body.enabled, faqs }, updated_at: new Date().toISOString() }]),
+      body: JSON.stringify([{ app_user_id: appUserId, kind: KIND, id: pageId, data: { enabled: body.enabled, mode, businessContext, faqs }, updated_at: new Date().toISOString() }]),
     });
     if (!result.ok) return fail("Could not save auto-reply settings.", 502);
-    return NextResponse.json({ ok: true, settings: { enabled: body.enabled, faqs } });
+    return NextResponse.json({ ok: true, settings: { enabled: body.enabled, mode, businessContext, faqs } });
   } catch {
     return fail("Could not read the auto-reply settings.");
   }
