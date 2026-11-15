@@ -52,7 +52,9 @@ The production Supabase project already has these tables and RLS enabled:
 
 Their migrations are already recorded in the production migration history. Do not rerun the initial migrations or create duplicate tables.
 
-The tables intentionally have no browser-facing RLS policies: the app accesses them through server routes using the server-side Supabase secret key. Keep the secret key server-only and preserve the server-side ownership checks.
+Optional FAQ auto-replies also require the new `public.facebook_auto_reply_records` table created by `supabase/migrations/20261114180000_facebook_auto_reply_storage.sql`. Apply this new migration once before deploying the feature. It has its own composite primary key for settings upserts and webhook deduplication; do not replace it with the legacy general-purpose `records` table.
+
+These integration tables intentionally have no browser-facing RLS policies: the app accesses them through server routes using the server-side Supabase secret key. Keep the secret key server-only and preserve the server-side ownership checks.
 
 ## User login versus Page connection
 
@@ -72,8 +74,9 @@ Connecting a Page does not sign the person into JITU AI. The server associates a
 - Gemini-powered editable reply drafts.
 - Human-approved Messenger replies and comment replies.
 - Separate hide and delete actions; delete requires confirmation.
+- Optional FAQ auto-replies for Messenger, off by default. A Page owner must configure exact trigger phrases and exact answers. Only one unambiguous FAQ match can send, repeated webhook deliveries are deduplicated, the same sender gets at most one auto-reply per five minutes, and price, payment, inventory, order, delivery, refund/return, and personal-information topics stay in the manual inbox. Comments are never auto-replied to. Keyed deduplication/cooldown records are cleaned up after 30 days on a subsequent Page webhook.
 
-Drafts are never sent automatically. No automatic moderation or auto-reply is enabled. The inbox is not a complete historical Messenger inbox. Actions remain subject to Meta permissions, Page task access, app review, and API availability.
+AI-generated drafts are never sent automatically. FAQ auto-replies require explicit owner opt-in and are separate from AI drafting. No automatic comment moderation is enabled. The inbox is not a complete historical Messenger inbox. Actions remain subject to Meta permissions, Page task access, app review, and API availability.
 
 ## Production verification checklist
 
@@ -83,6 +86,7 @@ Drafts are never sent automatically. No automatic moderation or auto-reply is en
 - [ ] Sign in to JITU AI, then connect a test Facebook Page from `/integrations`.
 - [ ] Confirm a test Page event appears in `/moderator`.
 - [ ] Generate a draft and verify it is editable and not sent automatically.
+- [ ] Leave FAQ auto-reply disabled until the Page owner has reviewed and saved its exact FAQ triggers and answers; test only with an app-role/test account and only after `pages_messaging` access allows it.
 - [ ] Test each approval-based action only on a test Page with the required permissions.
 - [ ] Confirm disconnecting the Page removes the user's stored connection.
 
