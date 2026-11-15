@@ -166,7 +166,7 @@ export default function ModeratorInbox() {
     </div>
     <p className="mt-6 text-xs font-bold tracking-[.25em] text-cyan-300">FACEBOOK CHANNEL</p>
     <h1 className="mt-2 text-3xl font-black text-white">Page Moderator</h1>
-    <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Review incoming Page activity, generate AI reply drafts, and approve moderation actions. Automatic comment moderation remains off. FAQ and AI Messenger replies are optional and start off.</p>
+    <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Review incoming Page activity, generate AI reply drafts, and approve moderation actions. Automatic comment moderation remains off. FAQ and AI Messenger replies are optional and start off; AI replies are sent in English.</p>
     {notice && <p role="status" className="mt-4 text-sm text-emerald-300">{notice}</p>}
     {error && <p role="alert" className="mt-4 rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-sm text-rose-200">{error}</p>}
     <section className="mt-6 rounded-2xl border border-white/10 bg-slate-900/70 p-4 sm:p-5">
