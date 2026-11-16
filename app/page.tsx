@@ -92,7 +92,6 @@ export default function Home() {
     { href: "/orders", icon: "package", label: language === "bn" ? "অর্ডার" : "Orders", fullLabel: t.navGroups[1].items[2].label },
     { href: "/chat", icon: "sparkles", label: language === "bn" ? "এআই" : "AI", fullLabel: t.navGroups[0].items[1].label },
   ];
-  const mobilePrimaryRoutes = mobilePrimaryItems.map((item) => item.href);
   const mobileMoreItems = [
     { href: "/post", icon: "file", label: t.navGroups[0].items[2].label },
     { href: "/reply", icon: "reply", label: t.navGroups[0].items[3].label },
