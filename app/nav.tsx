@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { Fragment } from "react";
 import { useJituTheme } from "../lib/useJituTheme";
 import ModernFlowMark from "../components/brand/ModernFlowMark";
 import AuthControls from "./auth-controls";
+import InstallAppButton from "./install-app-button";
 
 const links = [
   { href: "/", label: "JITU AI" },
@@ -28,10 +30,13 @@ export default function Nav() {
   return (
     <nav aria-label="Main navigation">
       {links.map((l, index) => (
-        <Link key={l.href} href={l.href} className={index === 0 ? "nav-brand" : ""}>
-          {index === 0 && <ModernFlowMark size={30} className="nav-brand-mark" />}
-          {l.label}
-        </Link>
+        <Fragment key={l.href}>
+          <Link href={l.href} className={index === 0 ? "nav-brand" : ""}>
+            {index === 0 && <ModernFlowMark size={30} className="nav-brand-mark" />}
+            {l.label}
+          </Link>
+          {index === 0 && <InstallAppButton />}
+        </Fragment>
       ))}
       <button
         type="button"

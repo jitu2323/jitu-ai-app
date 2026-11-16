@@ -47,6 +47,35 @@ nav a {
   font-size: .78rem; font-weight: 600; transition: .2s ease;
 }
 nav a:hover { color: white !important; background: rgba(139,92,246,.14); border-color: rgba(139,92,246,.3); }
+.install-app-button {
+  flex: 0 0 auto; display: none; align-items: center; gap: .4rem;
+  min-height: 38px; padding: .45rem .8rem; border: 1px solid rgba(103,232,249,.4);
+  border-radius: 999px; color: #e6fbff; background: linear-gradient(110deg, #155e75, #4c1d95);
+  font-size: .75rem; font-weight: 750; cursor: pointer;
+}
+.install-app-button:hover { filter: brightness(1.15); }
+.install-app-backdrop {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center;
+  padding: 1rem; background: rgba(2,6,23,.72); backdrop-filter: blur(8px);
+}
+.install-app-dialog {
+  position: relative; width: min(100%, 440px); padding: 1.5rem;
+  border: 1px solid rgba(148,163,184,.24); border-radius: 22px;
+  color: #f4f7ff; background: linear-gradient(145deg, #151d35, #0c1225);
+  box-shadow: 0 24px 80px rgba(0,0,0,.45);
+}
+.install-app-dialog h2 { margin: .25rem 2rem .5rem 0; font-size: 1.35rem; line-height: 1.25; }
+.install-app-eyebrow { margin: 0; color: #67e8f9; font-size: .68rem; font-weight: 800; letter-spacing: .14em; }
+.install-app-bangla, .install-app-note { color: #aab7d1; font-size: .9rem; }
+.install-app-dialog ol { display: grid; gap: .6rem; margin: 1rem 0; padding-left: 1.3rem; color: #e2e8f0; font-size: .9rem; }
+.install-app-close { position: absolute; top: .7rem; right: .8rem; width: 36px; height: 36px; border: 0; border-radius: 50%; color: #cbd5e1; background: transparent; font-size: 1.5rem; cursor: pointer; }
+.install-app-done { width: 100%; min-height: 44px; margin-top: .5rem; border: 1px solid rgba(103,232,249,.35); border-radius: 12px; color: white; background: linear-gradient(100deg, #155e75, #4c1d95); font-weight: 750; cursor: pointer; }
+@media (max-width: 960px) {
+  .install-app-button { display: inline-flex; }
+}
+@media (display-mode: standalone) {
+  .install-app-button { display: none; }
+}
 .auth-control-button {
   flex: 0 0 auto; padding: .5rem .85rem; border: 1px solid #cbd5e1; border-radius: 999px;
   background: #fff; color: #334155; font-size: .78rem; font-weight: 650; cursor: pointer;
