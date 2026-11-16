@@ -7,6 +7,7 @@ test("groups delivered sales and bookkeeping by the Bangladesh business date", (
     products: [
       { id: "p1", stock: 0, reorder: 5 },
       { id: "p2", stock: 12, reorder: 5 },
+      { id: "digital", trackStock: false, stock: 0, reorder: 5 },
     ],
     orders: [
       { id: "today", status: "Delivered", total: 100, paymentStatus: "Unpaid", createdAt: "2026-11-10T18:30:00.000Z", lines: [{ price: 60, cost: 40, qty: 1 }] },
@@ -17,10 +18,13 @@ test("groups delivered sales and bookkeeping by the Bangladesh business date", (
       { type: "Expense", status: "Approved", amount: 15, createdAt: "2026-11-10T18:35:00.000Z" },
       { type: "Income", status: "Approved", amount: 25, createdAt: "2026-11-10T18:36:00.000Z" },
       { type: "Expense", status: "Pending", amount: 40, createdAt: "2026-11-10T18:37:00.000Z" },
+      { type: "Supplier balance", supplierId: "supplier-1", status: "Approved", amount: 200 },
+      { type: "Supplier payment", supplierId: "supplier-1", status: "Approved", amount: 25 },
+      { type: "Supplier payment", supplierId: "supplier-1", status: "Pending", amount: 10 },
     ],
     purchases: [
-      { total: 30, createdAt: "2026-11-10T18:50:00.000Z" },
-      { total: 20, createdAt: "2026-11-10T17:59:59.000Z" },
+      { supplierId: "supplier-1", total: 30, createdAt: "2026-11-10T18:50:00.000Z" },
+      { supplierId: "supplier-1", total: 20, createdAt: "2026-11-10T17:59:59.000Z" },
     ],
   }, "2026-11-10T19:00:00.000Z");
 
@@ -31,6 +35,7 @@ test("groups delivered sales and bookkeeping by the Bangladesh business date", (
   assert.equal(metrics.deliveredSalesAllTime, 170);
   assert.equal(metrics.deliveredOrders.length, 2);
   assert.equal(metrics.lowStockProducts.length, 1);
+  assert.equal(metrics.unitsOnHand, 12);
   assert.equal(metrics.estimatedGrossMarginWhereCostIsKnown, 20);
   assert.equal(metrics.deliveredOrdersWithUnknownCost, 1);
   assert.equal(metrics.deliveredOrderBalanceOutstanding, 150);
@@ -38,14 +43,17 @@ test("groups delivered sales and bookkeeping by the Bangladesh business date", (
   assert.equal(metrics.approvedExpenseTotal, 15);
   assert.equal(metrics.approvedExpensesToday, 15);
   assert.equal(metrics.approvedIncomeRecordsToday, 25);
-  assert.equal(metrics.pendingApprovalCount, 1);
-  assert.equal(metrics.pendingApprovalAmount, 40);
+  assert.equal(metrics.pendingApprovalCount, 2);
+  assert.equal(metrics.pendingApprovalAmount, 50);
   assert.equal(metrics.purchaseReceiptCount, 2);
   assert.equal(metrics.purchaseReceiptsToday, 1);
   assert.equal(metrics.purchaseReceiptsThisMonth, 2);
   assert.equal(metrics.purchaseValueAllTime, 50);
   assert.equal(metrics.purchaseValueToday, 30);
   assert.equal(metrics.purchaseValueThisMonth, 50);
+  assert.equal(metrics.recordedSupplierPayables, 225);
+  assert.equal(metrics.pendingSupplierPaymentCount, 1);
+  assert.equal(metrics.pendingSupplierPaymentAmount, 10);
 });
 
 test("keeps recorded customer dues separate from settled order payments", () => {
@@ -84,4 +92,5 @@ test("normalizes malformed collection shapes and numeric values without throwing
   assert.equal(metrics.purchaseReceiptCount, 1);
   assert.equal(metrics.purchaseValueAllTime, 0);
   assert.equal(metrics.purchaseValueToday, 0);
+  assert.equal(metrics.lowStockProducts.length, 0);
 });

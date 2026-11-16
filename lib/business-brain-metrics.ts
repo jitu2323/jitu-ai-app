@@ -1,3 +1,5 @@
+import { calculateTotalSupplierPayables } from "./retail-supplier-balances.ts";
+
 export type BusinessRecord = Record<string, unknown>;
 
 type MetricsInput = {
@@ -54,13 +56,19 @@ export function calculateBusinessBrainMetrics(input: MetricsInput, now: Date | s
   const customers = asBusinessRecords(input.customers);
   const entries = asBusinessRecords(input.entries);
   const purchases = asBusinessRecords(input.purchases);
+  const pendingSupplierPayments = entries.filter((entry) => entry.type === "Supplier payment" && entry.status === "Pending");
   const today = dhakaDateKey(now);
   const currentMonth = dhakaDateKey(now, true);
 
   const deliveredOrders = orders.filter((order) => order.status === "Delivered");
   const salesToday = deliveredOrders.filter((order) => dhakaDateKey(order.createdAt) === today);
   const salesThisMonth = deliveredOrders.filter((order) => dhakaDateKey(order.createdAt, true) === currentMonth);
-  const lowStockProducts = products.filter((product) => finiteAmount(product.stock) <= finiteAmount(product.reorder));
+  const stockTrackedProducts = products.filter((product) => product.trackStock !== false);
+  const lowStockProducts = stockTrackedProducts.filter((product) =>
+    typeof product.stock === "number" && Number.isFinite(product.stock) &&
+    typeof product.reorder === "number" && Number.isFinite(product.reorder) &&
+    product.stock <= product.reorder
+  );
   const deliveredLines = deliveredOrders.flatMap((order) => asBusinessRecords(order.lines));
   const knownCostLines = deliveredLines.filter((line) => finiteAmount(line.cost) > 0 && finiteAmount(line.qty) > 0);
   const unassignedDue = sumAmounts(entries.filter(
@@ -105,7 +113,7 @@ export function calculateBusinessBrainMetrics(input: MetricsInput, now: Date | s
     approvedExpenses,
     approvedIncome,
     pendingEntries,
-    unitsOnHand: products.reduce((sum, product) => sum + Math.max(0, finiteAmount(product.stock)), 0),
+    unitsOnHand: stockTrackedProducts.reduce((sum, product) => sum + Math.max(0, finiteAmount(product.stock)), 0),
     openOrderCount: orders.filter((order) => order.status !== "Delivered" && order.status !== "Cancelled").length,
     cancelledOrderCount: orders.filter((order) => order.status === "Cancelled").length,
     deliveredSalesForOrdersCreatedToday: sumPositiveOrders(salesToday),
@@ -117,6 +125,9 @@ export function calculateBusinessBrainMetrics(input: MetricsInput, now: Date | s
     purchaseValueAllTime: purchases.reduce((sum, purchase) => sum + Math.max(0, finiteAmount(purchase.total)), 0),
     purchaseValueToday: sumPurchasesForDate(purchases),
     purchaseValueThisMonth: sumPurchasesForDate(purchases, true),
+    recordedSupplierPayables: calculateTotalSupplierPayables(purchases, entries),
+    pendingSupplierPaymentCount: pendingSupplierPayments.length,
+    pendingSupplierPaymentAmount: sumAmounts(pendingSupplierPayments, "amount", true),
     estimatedGrossMarginWhereCostIsKnown: knownCostLines.reduce(
       (sum, line) => sum + (finiteAmount(line.price) - finiteAmount(line.cost)) * finiteAmount(line.qty),
       0
