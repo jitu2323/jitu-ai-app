@@ -49,4 +49,4 @@
 - `node --experimental-strip-types --test` passed (23/23), covering auth, rate limits, retail metrics and receipts, Facebook permissions and Bangla/Banglish auto-reply safety.
 - Facebook auto-reply safety tests confirm Banglish price, stock, delivery, refund, complaint and contact requests fail closed while a routine greeting can still match an approved FAQ.
 - Current verification: dedicated-output `npm run build`, `npx tsc --noEmit`, full `npm run lint`, and `git diff --check` passed.
-- The `codex/facebook-ai-auto-replies` Vercel Preview uses branch-scoped non-production Supabase credentials and a separate encryption key; production environment variables and the `jituai.host` alias remain unchanged.
+- The `codex/facebook-ai-auto-replies` Vercel Preview uses branch-scoped non-production Supabase credentials, Gemini configuration and a separate encryption key. Auth redirects use the stable branch alias; production environment variables and the `jituai.host` alias remain unchanged.
