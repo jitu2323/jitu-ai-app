@@ -93,7 +93,16 @@ export default function Home() {
     { href: "/chat", icon: "sparkles", label: language === "bn" ? "এআই" : "AI", fullLabel: t.navGroups[0].items[1].label },
   ];
   const mobilePrimaryRoutes = mobilePrimaryItems.map((item) => item.href);
-  const mobileMoreItems = t.navGroups.flatMap((group) => group.items).filter((item) => !mobilePrimaryRoutes.includes(item.href));
+  const mobileMoreItems = [
+    { href: "/post", icon: "file", label: t.navGroups[0].items[2].label },
+    { href: "/reply", icon: "reply", label: t.navGroups[0].items[3].label },
+    { href: "/write", icon: "type", label: t.navGroups[0].items[4].label },
+    { href: "/camera", icon: "scan", label: t.navGroups[0].items[5].label },
+    { href: "/ledger", icon: "wallet", label: t.navGroups[1].items[0].label },
+    { href: "/shop", icon: "building", label: t.navGroups[1].items[3].label },
+    { href: "/integrations", icon: "plug", label: t.navGroups[2].items[0].label },
+    { href: "/moderator", icon: "message", label: t.navGroups[2].items[1].label },
+  ];
 
   return (
     <main className="dashboard-shell">
