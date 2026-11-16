@@ -59,6 +59,7 @@ function DashboardIcon({ name, size = 18 }: { name: string; size?: number }) {
 
 export default function Home() {
   const [language, setLanguage] = useState<Language>("en");
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
   useEffect(() => {
     const savedLanguage = window.localStorage.getItem("jitu-ai-dashboard-language");
@@ -69,6 +70,15 @@ export default function Home() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!mobileMoreOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMoreOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileMoreOpen]);
+
   const t = COPY[language];
   function toggleLanguage() {
     const nextLanguage: Language = language === "en" ? "bn" : "en";
@@ -76,6 +86,14 @@ export default function Home() {
     document.documentElement.lang = nextLanguage;
     setLanguage(nextLanguage);
   }
+  const mobilePrimaryItems = [
+    { href: "/", icon: "home", label: language === "bn" ? "হোম" : "Home", fullLabel: t.navGroups[0].items[0].label },
+    { href: "/retail", icon: "store", label: language === "bn" ? "রিটেইল" : "Retail", fullLabel: t.navGroups[1].items[1].label },
+    { href: "/orders", icon: "package", label: language === "bn" ? "অর্ডার" : "Orders", fullLabel: t.navGroups[1].items[2].label },
+    { href: "/chat", icon: "sparkles", label: language === "bn" ? "এআই" : "AI", fullLabel: t.navGroups[0].items[1].label },
+  ];
+  const mobilePrimaryRoutes = mobilePrimaryItems.map((item) => item.href);
+  const mobileMoreItems = t.navGroups.flatMap((group) => group.items).filter((item) => !mobilePrimaryRoutes.includes(item.href));
 
   return (
     <main className="dashboard-shell">
@@ -107,6 +125,68 @@ export default function Home() {
           <p>{t.humanIntelligence}</p>
         </div>
       </aside>
+
+      {mobileMoreOpen && (
+        <>
+          <button
+            type="button"
+            className="dashboard-mobile-more-backdrop"
+            aria-label={language === "bn" ? "মেনু বন্ধ করুন" : "Close menu"}
+            onClick={() => setMobileMoreOpen(false)}
+          />
+          <section
+            id="dashboard-mobile-more"
+            className="dashboard-mobile-more"
+            role="region"
+            aria-label={language === "bn" ? "আরও ওয়ার্কস্পেস মেনু" : "More workspace menu"}
+          >
+            <div className="dashboard-mobile-more-heading">
+              <div>
+                <span className="dashboard-eyebrow">{language === "bn" ? "ব্যবসার কাজ" : "YOUR WORKSPACE"}</span>
+                <strong>{language === "bn" ? "আরও বিভাগ" : "More workspace tools"}</strong>
+              </div>
+              <button type="button" onClick={() => setMobileMoreOpen(false)} aria-label={language === "bn" ? "বন্ধ করুন" : "Close"}>×</button>
+            </div>
+            <div className="dashboard-mobile-more-grid">
+              {mobileMoreItems.map((item) => (
+                <Link key={item.href} href={item.href} className="dashboard-mobile-more-link" onClick={() => setMobileMoreOpen(false)}>
+                  <span className="dashboard-mobile-more-icon"><DashboardIcon name={item.icon} size={18} /></span>
+                  <span>{item.label}</span>
+                  <span className="dashboard-mobile-more-arrow" aria-hidden="true">↗</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+
+      <nav className="dashboard-mobile-nav" aria-label={language === "bn" ? "মোবাইল নেভিগেশন" : "Mobile navigation"}>
+        {mobilePrimaryItems.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={item.href === "/" ? "dashboard-mobile-nav-item active" : "dashboard-mobile-nav-item"}
+            aria-label={item.fullLabel}
+            aria-current={item.href === "/" ? "page" : undefined}
+            title={item.fullLabel}
+          >
+            <span className="dashboard-mobile-nav-icon"><DashboardIcon name={item.icon} size={19} /></span>
+            <small>{item.label}</small>
+          </Link>
+        ))}
+        <button
+          type="button"
+          className={mobileMoreOpen ? "dashboard-mobile-nav-item active" : "dashboard-mobile-nav-item"}
+          aria-label={language === "bn" ? "আরও কাজ খুলুন" : "More workspace tools"}
+          aria-controls="dashboard-mobile-more"
+          aria-expanded={mobileMoreOpen}
+          aria-haspopup="true"
+          onClick={() => setMobileMoreOpen((open) => !open)}
+        >
+          <span className="dashboard-mobile-more-dots" aria-hidden="true">•••</span>
+          <small>{language === "bn" ? "আরও" : "More"}</small>
+        </button>
+      </nav>
 
       <div className="dashboard-main">
         <header className="dashboard-topbar">
