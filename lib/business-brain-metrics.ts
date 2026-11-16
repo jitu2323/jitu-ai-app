@@ -5,6 +5,7 @@ type MetricsInput = {
   orders?: unknown;
   customers?: unknown;
   entries?: unknown;
+  purchases?: unknown;
   now?: Date | string | number;
 };
 
@@ -52,6 +53,7 @@ export function calculateBusinessBrainMetrics(input: MetricsInput, now: Date | s
   const orders = asBusinessRecords(input.orders);
   const customers = asBusinessRecords(input.customers);
   const entries = asBusinessRecords(input.entries);
+  const purchases = asBusinessRecords(input.purchases);
   const today = dhakaDateKey(now);
   const currentMonth = dhakaDateKey(now, true);
 
@@ -82,12 +84,16 @@ export function calculateBusinessBrainMetrics(input: MetricsInput, now: Date | s
   const sumEntriesForDate = (records: BusinessRecord[], monthOnly = false) => records
     .filter((entry) => dhakaDateKey(entry.createdAt, monthOnly) === (monthOnly ? currentMonth : today))
     .reduce((sum, entry) => sum + Math.max(0, finiteAmount(entry.amount)), 0);
+  const sumPurchasesForDate = (records: BusinessRecord[], monthOnly = false) => records
+    .filter((purchase) => dhakaDateKey(purchase.createdAt, monthOnly) === (monthOnly ? currentMonth : today))
+    .reduce((sum, purchase) => sum + Math.max(0, finiteAmount(purchase.total)), 0);
 
   return {
     products,
     orders,
     customers,
     entries,
+    purchases,
     today,
     currentMonth,
     deliveredOrders,
@@ -105,6 +111,12 @@ export function calculateBusinessBrainMetrics(input: MetricsInput, now: Date | s
     deliveredSalesForOrdersCreatedToday: sumPositiveOrders(salesToday),
     deliveredSalesForOrdersCreatedThisMonth: sumPositiveOrders(salesThisMonth),
     deliveredSalesAllTime: sumPositiveOrders(deliveredOrders),
+    purchaseReceiptCount: purchases.length,
+    purchaseReceiptsToday: purchases.filter((purchase) => dhakaDateKey(purchase.createdAt) === today).length,
+    purchaseReceiptsThisMonth: purchases.filter((purchase) => dhakaDateKey(purchase.createdAt, true) === currentMonth).length,
+    purchaseValueAllTime: purchases.reduce((sum, purchase) => sum + Math.max(0, finiteAmount(purchase.total)), 0),
+    purchaseValueToday: sumPurchasesForDate(purchases),
+    purchaseValueThisMonth: sumPurchasesForDate(purchases, true),
     estimatedGrossMarginWhereCostIsKnown: knownCostLines.reduce(
       (sum, line) => sum + (finiteAmount(line.price) - finiteAmount(line.cost)) * finiteAmount(line.qty),
       0

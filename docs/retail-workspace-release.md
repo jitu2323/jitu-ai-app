@@ -11,13 +11,14 @@
 - English and Bangla UI selection.
 - Multiple retail business workspaces for one signed-in user.
 - Product catalogue, opening inventory, low-stock indicators and confirmed stock receiving.
-- Stock movement history for opening stock, POS sales, delivery-order reservations, cancelled-order returns and restocks. The log begins with this release; earlier changes are not reconstructed.
+- Supplier directory and confirmed purchase receipts for stock-tracked products, including supplier/product snapshots, quantity, current product cost and stock movement history. A receipt does not create or send a supplier payment.
+- Stock movement history for opening stock, POS sales, delivery-order reservations, cancelled-order returns, restocks and purchase receipts. The log begins with this release; earlier changes are not reconstructed.
 - Point of sale with quantity checks, an explicit checkout confirmation, inventory reduction, order creation and customer purchase totals.
 - Delivery orders that reserve stock, return reserved stock after a confirmed cancellation, and update sales and CRM when fulfilled.
 - Orders with human-confirmed status changes.
 - Customer book with optional phone numbers and purchase totals.
 - Basic income, expense and due entries, pending review, and explicit approval or dismissal.
-- Business Brain endpoint that authenticates the caller, loads only the selected user's selected retail workspace, omits customer names and phone numbers, and sends a bounded summary to the configured Gemini provider.
+- Business Brain endpoint that authenticates the caller, loads only the selected user's selected retail workspace, omits personal contact details, computes sales, bookkeeping and received-purchase totals server-side, and sends a bounded summary to the configured Gemini provider. It distinguishes stock received from supplier payments, which are not tracked.
 - Plugin directory linking to the existing integration center. Unconfigured external services are clearly marked as requiring setup.
 - Existing PWA and account authentication are reused.
 
@@ -34,7 +35,7 @@
 ## Remaining platform work
 
 - Organization membership, staff invites, role-based permissions, and multi-branch memberships require a reviewed database tenancy migration. Production migration history is incomplete; see universal-business-os-architecture.md.
-- Each workspace currently represents one branch. The stock history is stored inside the workspace JSON payload; branch-level inventory, transfers, purchasing, supplier management and a normalized immutable stock ledger are not included.
+- Each workspace currently represents one branch. The stock history and purchase receipts are stored inside the workspace JSON payload; branch-level inventory, transfers, purchase orders, partial deliveries, supplier balances/payments and a normalized immutable stock ledger are not included.
 - Accounting is a lightweight cashbook, not double-entry accounting, tax reporting, bank reconciliation, or a full audit ledger.
 - bKash/Nagad transactions, courier APIs, WhatsApp, and provider OAuth are not connected by this release.
 - Returns/refunds, receipts/printers, barcode scanner hardware, offline POS conflict resolution, and fine-grained staff permissions still need separate implementation and validation.
@@ -45,4 +46,6 @@
 - `npm run build` passed for PRs #47, #48 and #49 using dedicated Next.js output directories to avoid OneDrive-managed `.next` file locks.
 - `npm run lint` passed with no errors; one pre-existing navigation warning remains in `app/oauth-buttons.tsx`.
 - Vercel checks passed for each merged production commit.
-- No test suite was added or run.
+- `node --experimental-strip-types --test` passed (23/23), covering auth, rate limits, retail metrics and receipts, Facebook permissions and Bangla/Banglish auto-reply safety.
+- Facebook auto-reply safety tests confirm Banglish price, stock, delivery, refund, complaint and contact requests fail closed while a routine greeting can still match an approved FAQ.
+- Current verification: dedicated-output `npm run build`, `npx tsc --noEmit`, full `npm run lint`, and `git diff --check` passed.

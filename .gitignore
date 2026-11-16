@@ -34,6 +34,11 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# Prevent accidentally committing API keys saved as plain text files.
+sk-*.txt
+*api-key*.txt
+*api_key*.txt
+
 # vercel
 .vercel
 

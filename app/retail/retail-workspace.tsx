@@ -6,19 +6,35 @@ import AiThinkingIndicator from "../ai-thinking-indicator";
 import AuthControls from "../auth-controls";
 import { useJituTheme } from "../../lib/useJituTheme";
 import { useSynced } from "../../lib/useSynced";
+import { calculatePurchaseReceipt } from "../../lib/retail-purchase";
 
 type ProductKind = "physical" | "digital";
 type Product = { id: string; name: string; sku: string; category: string; kind?: ProductKind; trackStock?: boolean; price: number; cost: number; stock: number; reorder: number };
 type Customer = { id: string; name: string; phone: string; visits: number; spend: number; due: number };
+type Supplier = { id: string; name: string; phone: string };
+type PurchaseReceipt = { id: string; supplierId: string; supplierName: string; productId: string; productName: string; quantity: number; unitCost: number; total: number; createdAt: string };
 type LineItem = { productId: string; name: string; qty: number; price: number; cost: number; trackStock?: boolean };
 type Order = { id: string; customer: string; customerId?: string; lines: LineItem[]; total: number; status: "New" | "Processing" | "Ready" | "Delivered" | "Cancelled"; payment: string; paymentStatus?: "Unpaid" | "Partial" | "Paid"; paidAmount?: number; createdAt: string };
 type Entry = { id: string; title: string; customerId?: string; orderId?: string; settlementFor?: "order"; paymentMethod?: string; type: "Income" | "Expense" | "Due"; amount: number; status: "Pending" | "Approved" | "Dismissed"; createdAt: string };
-type StockMovement = { id: string; productId: string; productName: string; kind: "Opening" | "Sale" | "Order reserved" | "Order cancelled" | "Restock"; quantity: number; reference?: string; createdAt: string };
-type Workspace = { id: string; businessName: string; branch: string; language: "en" | "bn"; products: Product[]; customers: Customer[]; orders: Order[]; entries: Entry[]; stockMovements: StockMovement[] };
+type StockMovement = { id: string; productId: string; productName: string; kind: "Opening" | "Sale" | "Order reserved" | "Order cancelled" | "Restock" | "Purchase received"; quantity: number; reference?: string; createdAt: string };
+type Workspace = { id: string; businessName: string; branch: string; language: "en" | "bn"; products: Product[]; customers: Customer[]; suppliers: Supplier[]; purchases: PurchaseReceipt[]; orders: Order[]; entries: Entry[]; stockMovements: StockMovement[] };
 type BrainMessage = { role: "user" | "assistant"; text: string };
 type WorkspaceSaveResult = { localSaved: boolean; cloudSynced: boolean; busy?: boolean };
 
-const emptyWorkspace: Workspace = { id: "workspace", businessName: "My Business", branch: "Main branch", language: "en", products: [], customers: [], orders: [], entries: [], stockMovements: [] };
+const emptyWorkspace: Workspace = { id: "workspace", businessName: "My Business", branch: "Main branch", language: "en", products: [], customers: [], suppliers: [], purchases: [], orders: [], entries: [], stockMovements: [] };
+function normalizeWorkspace(input: Workspace): Workspace {
+  return {
+    ...emptyWorkspace,
+    ...input,
+    products: Array.isArray(input.products) ? input.products : [],
+    customers: Array.isArray(input.customers) ? input.customers : [],
+    suppliers: Array.isArray(input.suppliers) ? input.suppliers : [],
+    purchases: Array.isArray(input.purchases) ? input.purchases : [],
+    orders: Array.isArray(input.orders) ? input.orders : [],
+    entries: Array.isArray(input.entries) ? input.entries : [],
+    stockMovements: Array.isArray(input.stockMovements) ? input.stockMovements : [],
+  };
+}
 const WORKSPACE_TRANSACTION_LOCK = "workspace-transaction";
 const nav = [
   { id: "overview", icon: "⌂", en: "Overview", bn: "ওভারভিউ" },
@@ -32,8 +48,8 @@ const nav = [
   { id: "settings", icon: "⚙", en: "Settings", bn: "সেটিংস" },
 ];
 const txt = {
-  en: { workspace: "BUSINESS WORKSPACE", operations: "OPERATIONS", manage: "MANAGE", intelligence: "INTELLIGENCE", setup: "Add your first product to set up this workspace.", setupDesc: "This retail workspace saves under your signed-in JITU account. Start with inventory, then record a sale.", addProduct: "Add product", startSale: "Start a sale", salesToday: "Sales recorded", orders: "Open orders", due: "Customer dues", lowStock: "Low stock", weekly: "Recent activity", needsReview: "Needs your review", noReview: "No pending approvals", modules: "Your retail workspace", products: "Products", recentOrders: "Recent orders", empty: "No records yet", search: "Search products…", name: "Product name", sku: "SKU (optional)", category: "Category", price: "Selling price (৳)", cost: "Cost (৳)", stock: "Opening stock", reorder: "Reorder at", save: "Save", cancel: "Cancel", cart: "Current sale", checkout: "Confirm & record sale", customer: "Customer (optional)", payment: "Payment method", cash: "Cash", bkash: "bKash", nagad: "Nagad", bank: "Bank / card", subtotal: "Subtotal", total: "Total", addCustomer: "Add customer", phone: "Phone (optional)", visits: "Visits", spend: "Lifetime spend", dueAmount: "Due", status: "Status", amount: "Amount", order: "Order", recordExpense: "Record expense / due", title: "Description", type: "Type", expense: "Expense", income: "Income", dueType: "Customer due", submit: "Submit for review", accountNote: "Entries are bookkeeping records only. No money is transferred. New entries need a human review.", approve: "Approve record", dismiss: "Dismiss", approvalNote: "Approval records your review; it does not send money or contact customers.", ask: "Ask about sales, inventory or orders…", send: "Ask JITU", noData: "Add products and record sales to see a grounded business snapshot.", connected: "Connected", available: "Available", language: "Language", business: "Business name", branch: "Branch name", saveSettings: "Save settings", productAdded: "Product saved", customerAdded: "Customer saved", saleSaved: "Sale recorded", entrySaved: "Entry waiting for review", sync: "Cloud sync", privacy: "Data is scoped to your signed-in JITU account.", gross: "Sales total", margin: "Estimated gross margin", all: "All", phoneHint: "Phone is optional and is not sent to the Business Brain.", noOrders: "No orders yet", orderStatus: "Update order status", confirmStatus: "Confirm this order status change?", install: "Installable PWA", integrations: "Connections are previews until provider authorization is configured." },
-  bn: { workspace: "ব্যবসা ওয়ার্কস্পেস", operations: "বিক্রয় কার্যক্রম", manage: "ব্যবস্থাপনা", intelligence: "ইন্টেলিজেন্স", setup: "ওয়ার্কস্পেস শুরু করতে প্রথম পণ্যটি যোগ করুন।", setupDesc: "এই রিটেইল ওয়ার্কস্পেস আপনার সাইন-ইন করা JITU অ্যাকাউন্টে সংরক্ষিত হবে। আগে ইনভেন্টরি যোগ করে বিক্রি রেকর্ড করুন।", addProduct: "পণ্য যোগ করুন", startSale: "বিক্রি শুরু", salesToday: "রেকর্ড করা বিক্রি", orders: "চলমান অর্ডার", due: "কাস্টমারের বাকি", lowStock: "স্টক কম", weekly: "সাম্প্রতিক কার্যক্রম", needsReview: "আপনার পর্যালোচনা দরকার", noReview: "অনুমোদনের অপেক্ষায় কিছু নেই", modules: "আপনার রিটেইল ওয়ার্কস্পেস", products: "পণ্য", recentOrders: "সাম্প্রতিক অর্ডার", empty: "এখনও কোনো রেকর্ড নেই", search: "পণ্য খুঁজুন…", name: "পণ্যের নাম", sku: "SKU (ঐচ্ছিক)", category: "ক্যাটাগরি", price: "বিক্রয় মূল্য (৳)", cost: "ক্রয় মূল্য (৳)", stock: "প্রাথমিক স্টক", reorder: "এই সংখ্যায় স্টক সতর্কতা", save: "সংরক্ষণ", cancel: "বাতিল", cart: "চলতি বিক্রি", checkout: "নিশ্চিত করে বিক্রি রেকর্ড করুন", customer: "কাস্টমার (ঐচ্ছিক)", payment: "পেমেন্ট পদ্ধতি", cash: "নগদ", bkash: "বিকাশ", nagad: "নগদ", bank: "ব্যাংক / কার্ড", subtotal: "সাবটোটাল", total: "মোট", addCustomer: "কাস্টমার যোগ", phone: "ফোন (ঐচ্ছিক)", visits: "ভিজিট", spend: "মোট কেনাকাটা", dueAmount: "বাকি", status: "অবস্থা", amount: "পরিমাণ", order: "অর্ডার", recordExpense: "খরচ / বাকি লিখুন", title: "বিবরণ", type: "ধরন", expense: "খরচ", income: "আয়", dueType: "কাস্টমারের বাকি", submit: "পর্যালোচনার জন্য জমা", accountNote: "এগুলো শুধু হিসাবের রেকর্ড; কোনো টাকা পাঠানো হয় না। নতুন এন্ট্রি মানুষের পর্যালোচনার অপেক্ষায় থাকবে।", approve: "রেকর্ড অনুমোদন", dismiss: "বাদ দিন", approvalNote: "অনুমোদন মানে আপনার পর্যালোচনা রেকর্ড করা; টাকা পাঠানো বা কাস্টমারকে মেসেজ দেওয়া নয়।", ask: "বিক্রি, স্টক বা অর্ডার নিয়ে জিজ্ঞেস করুন…", send: "JITU-কে জিজ্ঞেস", noData: "ব্যবসার তথ্যভিত্তিক উত্তর পেতে পণ্য যোগ করে বিক্রি রেকর্ড করুন।", connected: "সংযুক্ত", available: "পাওয়া যাচ্ছে", language: "ভাষা", business: "ব্যবসার নাম", branch: "শাখার নাম", saveSettings: "সেটিংস সংরক্ষণ", productAdded: "পণ্য সংরক্ষিত হয়েছে", customerAdded: "কাস্টমার সংরক্ষিত হয়েছে", saleSaved: "বিক্রি রেকর্ড হয়েছে", entrySaved: "এন্ট্রি পর্যালোচনার অপেক্ষায়", sync: "ক্লাউড সিঙ্ক", privacy: "তথ্য আপনার সাইন-ইন করা JITU অ্যাকাউন্টে সীমিত।", gross: "মোট বিক্রি", margin: "আনুমানিক মোট মার্জিন", all: "সব", phoneHint: "ফোন ঐচ্ছিক এবং Business Brain-এ পাঠানো হয় না।", noOrders: "এখনও কোনো অর্ডার নেই", orderStatus: "অর্ডারের অবস্থা বদলান", confirmStatus: "অর্ডারের অবস্থা বদলাবেন?", install: "PWA হিসেবে ইনস্টল করা যাবে", integrations: "Provider authorization যোগ না হওয়া পর্যন্ত সংযোগগুলো প্রিভিউ।" },
+  en: { workspace: "BUSINESS WORKSPACE", operations: "OPERATIONS", manage: "MANAGE", intelligence: "INTELLIGENCE", setup: "Add your first product to set up this workspace.", setupDesc: "This retail workspace saves under your signed-in JITU account. Start with inventory, then record a sale.", addProduct: "Add product", startSale: "Start a sale", salesToday: "Sales recorded", orders: "Open orders", due: "Customer dues", lowStock: "Low stock", weekly: "Recent activity", needsReview: "Needs your review", noReview: "No pending approvals", modules: "Your retail workspace", products: "Products", recentOrders: "Recent orders", empty: "No records yet", search: "Search products…", name: "Product name", sku: "SKU (optional)", category: "Category", price: "Selling price (৳)", cost: "Cost (৳)", stock: "Opening stock", reorder: "Reorder at", save: "Save", cancel: "Cancel", cart: "Current sale", checkout: "Confirm & record sale", customer: "Customer (optional)", payment: "Payment method", cash: "Cash", bkash: "bKash", nagad: "Nagad", bank: "Bank / card", subtotal: "Subtotal", total: "Total", addCustomer: "Add customer", phone: "Phone (optional)", visits: "Visits", spend: "Lifetime spend", dueAmount: "Due", status: "Status", amount: "Amount", order: "Order", recordExpense: "Record expense / due", title: "Description", type: "Type", expense: "Expense", income: "Income", dueType: "Customer due", submit: "Submit for review", accountNote: "Entries are bookkeeping records only. No money is transferred. New entries need a human review.", approve: "Approve record", dismiss: "Dismiss", approvalNote: "Approval records your review; it does not send money or contact customers.", ask: "Ask about sales, purchases, inventory or orders…", send: "Ask JITU", noData: "Add products and record sales to see a grounded business snapshot.", connected: "Connected", available: "Available", language: "Language", business: "Business name", branch: "Branch name", saveSettings: "Save settings", productAdded: "Product saved", customerAdded: "Customer saved", saleSaved: "Sale recorded", entrySaved: "Entry waiting for review", sync: "Cloud sync", privacy: "Data is scoped to your signed-in JITU account.", gross: "Sales total", margin: "Estimated gross margin", all: "All", phoneHint: "Phone is optional and is not sent to the Business Brain.", noOrders: "No orders yet", orderStatus: "Update order status", confirmStatus: "Confirm this order status change?", install: "Installable PWA", integrations: "Connections are previews until provider authorization is configured." },
+  bn: { workspace: "ব্যবসা ওয়ার্কস্পেস", operations: "বিক্রয় কার্যক্রম", manage: "ব্যবস্থাপনা", intelligence: "ইন্টেলিজেন্স", setup: "ওয়ার্কস্পেস শুরু করতে প্রথম পণ্যটি যোগ করুন।", setupDesc: "এই রিটেইল ওয়ার্কস্পেস আপনার সাইন-ইন করা JITU অ্যাকাউন্টে সংরক্ষিত হবে। আগে ইনভেন্টরি যোগ করে বিক্রি রেকর্ড করুন।", addProduct: "পণ্য যোগ করুন", startSale: "বিক্রি শুরু", salesToday: "রেকর্ড করা বিক্রি", orders: "চলমান অর্ডার", due: "কাস্টমারের বাকি", lowStock: "স্টক কম", weekly: "সাম্প্রতিক কার্যক্রম", needsReview: "আপনার পর্যালোচনা দরকার", noReview: "অনুমোদনের অপেক্ষায় কিছু নেই", modules: "আপনার রিটেইল ওয়ার্কস্পেস", products: "পণ্য", recentOrders: "সাম্প্রতিক অর্ডার", empty: "এখনও কোনো রেকর্ড নেই", search: "পণ্য খুঁজুন…", name: "পণ্যের নাম", sku: "SKU (ঐচ্ছিক)", category: "ক্যাটাগরি", price: "বিক্রয় মূল্য (৳)", cost: "ক্রয় মূল্য (৳)", stock: "প্রাথমিক স্টক", reorder: "এই সংখ্যায় স্টক সতর্কতা", save: "সংরক্ষণ", cancel: "বাতিল", cart: "চলতি বিক্রি", checkout: "নিশ্চিত করে বিক্রি রেকর্ড করুন", customer: "কাস্টমার (ঐচ্ছিক)", payment: "পেমেন্ট পদ্ধতি", cash: "নগদ", bkash: "বিকাশ", nagad: "নগদ", bank: "ব্যাংক / কার্ড", subtotal: "সাবটোটাল", total: "মোট", addCustomer: "কাস্টমার যোগ", phone: "ফোন (ঐচ্ছিক)", visits: "ভিজিট", spend: "মোট কেনাকাটা", dueAmount: "বাকি", status: "অবস্থা", amount: "পরিমাণ", order: "অর্ডার", recordExpense: "খরচ / বাকি লিখুন", title: "বিবরণ", type: "ধরন", expense: "খরচ", income: "আয়", dueType: "কাস্টমারের বাকি", submit: "পর্যালোচনার জন্য জমা", accountNote: "এগুলো শুধু হিসাবের রেকর্ড; কোনো টাকা পাঠানো হয় না। নতুন এন্ট্রি মানুষের পর্যালোচনার অপেক্ষায় থাকবে।", approve: "রেকর্ড অনুমোদন", dismiss: "বাদ দিন", approvalNote: "অনুমোদন মানে আপনার পর্যালোচনা রেকর্ড করা; টাকা পাঠানো বা কাস্টমারকে মেসেজ দেওয়া নয়।", ask: "বিক্রি, কেনাকাটা, স্টক বা অর্ডার নিয়ে জিজ্ঞেস করুন…", send: "JITU-কে জিজ্ঞেস", noData: "ব্যবসার তথ্যভিত্তিক উত্তর পেতে পণ্য যোগ করে বিক্রি রেকর্ড করুন।", connected: "সংযুক্ত", available: "পাওয়া যাচ্ছে", language: "ভাষা", business: "ব্যবসার নাম", branch: "শাখার নাম", saveSettings: "সেটিংস সংরক্ষণ", productAdded: "পণ্য সংরক্ষিত হয়েছে", customerAdded: "কাস্টমার সংরক্ষিত হয়েছে", saleSaved: "বিক্রি রেকর্ড হয়েছে", entrySaved: "এন্ট্রি পর্যালোচনার অপেক্ষায়", sync: "ক্লাউড সিঙ্ক", privacy: "তথ্য আপনার সাইন-ইন করা JITU অ্যাকাউন্টে সীমিত।", gross: "মোট বিক্রি", margin: "আনুমানিক মোট মার্জিন", all: "সব", phoneHint: "ফোন ঐচ্ছিক এবং Business Brain-এ পাঠানো হয় না।", noOrders: "এখনও কোনো অর্ডার নেই", orderStatus: "অর্ডারের অবস্থা বদলান", confirmStatus: "অর্ডারের অবস্থা বদলাবেন?", install: "PWA হিসেবে ইনস্টল করা যাবে", integrations: "Provider authorization যোগ না হওয়া পর্যন্ত সংযোগগুলো প্রিভিউ।" },
 };
 
 const productCopy = {
@@ -41,7 +57,26 @@ const productCopy = {
   bn: { type: "পণ্যের ধরন", physical: "ভৌত পণ্য", digital: "ডিজিটাল পণ্য", trackStock: "স্টকের পরিমাণ ট্র্যাক করুন", unlimited: "সীমাহীন", noStockTracking: "ডিজিটাল পণ্য সীমাহীনভাবে পাওয়া যাবে। বিক্রি হলে স্টক কমবে না।", stockManagedInInventory: "স্টকের পরিমাণ বদলাতে Inventory থেকে স্টক যোগ করুন।" },
 };
 
-function money(value: number, language: "en" | "bn") { return "৳" + new Intl.NumberFormat(language === "bn" ? "bn-BD" : "en-BD", { maximumFractionDigits: 0 }).format(value); }
+const procurementCopy = {
+  en: {
+    suppliers: "Suppliers", purchases: "Purchases", addSupplier: "Add supplier", receivePurchase: "Receive purchase",
+    supplierName: "Supplier name", chooseSupplier: "Choose supplier", chooseProduct: "Choose a stock-tracked product",
+    quantityReceived: "Quantity received", unitCost: "Unit cost (৳)", receiptTotal: "Receipt total",
+    receiptNote: "Receiving updates stock and the product's current cost. It does not record or send a supplier payment.",
+    noSuppliers: "No suppliers yet", noPurchases: "No receipts yet", duplicateSupplier: "A supplier with that name and phone already exists.",
+    supplierSaved: "Supplier saved", purchaseSaved: "Stock receipt saved", receivedAt: "Received",
+  },
+  bn: {
+    suppliers: "সরবরাহকারী", purchases: "ক্রয় রেকর্ড", addSupplier: "সরবরাহকারী যোগ করুন", receivePurchase: "পণ্য গ্রহণ রেকর্ড",
+    supplierName: "সরবরাহকারীর নাম", chooseSupplier: "সরবরাহকারী নির্বাচন করুন", chooseProduct: "স্টক ট্র্যাক করা পণ্য নির্বাচন করুন",
+    quantityReceived: "গ্রহণ করা পরিমাণ", unitCost: "প্রতি পণ্যের ক্রয়মূল্য (৳)", receiptTotal: "মোট ক্রয়মূল্য",
+    receiptNote: "পণ্য গ্রহণ করলে স্টক বাড়বে এবং পণ্যের বর্তমান ক্রয়মূল্য বদলাবে। সরবরাহকারীকে টাকা দেওয়ার রেকর্ড বা পেমেন্ট হবে না।",
+    noSuppliers: "এখনও কোনো সরবরাহকারী নেই", noPurchases: "এখনও কোনো ক্রয় রেকর্ড নেই", duplicateSupplier: "এই নাম ও ফোন নম্বরে সরবরাহকারী আগে থেকেই আছে।",
+    supplierSaved: "সরবরাহকারী সংরক্ষিত হয়েছে", purchaseSaved: "পণ্য গ্রহণের রেকর্ড সংরক্ষিত হয়েছে", receivedAt: "গ্রহণের সময়",
+  },
+};
+
+function money(value: number, language: "en" | "bn") { return "৳" + new Intl.NumberFormat(language === "bn" ? "bn-BD" : "en-BD", { maximumFractionDigits: 2 }).format(value); }
 function categoryLabel(value: string, language: "en" | "bn") {
   const category = value.trim();
   if (!category) return "—";
@@ -114,6 +149,7 @@ function stockMovementName(kind: StockMovement["kind"], language: "en" | "bn") {
     "Order reserved": "অর্ডারের জন্য সংরক্ষণ",
     "Order cancelled": "বাতিল অর্ডারের স্টক ফেরত",
     Restock: "স্টক যোগ",
+    "Purchase received": "ক্রয় থেকে পণ্য গ্রহণ",
   }[kind];
 }
 
@@ -123,6 +159,10 @@ export default function RetailWorkspace() {
   const [section, setSection] = useState("overview");
   const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace);
   const [ready, setReady] = useState(false);
+  const [inventoryTab, setInventoryTab] = useState<"products" | "purchases" | "suppliers">("products");
+  const [purchaseModalOpen, setPurchaseModalOpen] = useState(false);
+  const [supplierModalOpen, setSupplierModalOpen] = useState(false);
+  const [purchaseSaving, setPurchaseSaving] = useState(false);
   const [modal, setModal] = useState<"business" | "product" | "customer" | "entry" | "order" | "" > ("");
   const [editingProductId, setEditingProductId] = useState("");
   const [productKind, setProductKind] = useState<ProductKind>("physical");
@@ -160,7 +200,7 @@ export default function RetailWorkspace() {
       const requestedId = typeof window !== "undefined" ? window.localStorage.getItem("jitu-retail-active-business") : null;
       const selected = store.items.find((item) => item.id === requestedId) || store.items.find((item) => item.id === workspace.id) || store.items[0];
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setWorkspace({ ...emptyWorkspace, ...selected, stockMovements: Array.isArray(selected.stockMovements) ? selected.stockMovements : [] }); window.localStorage.setItem("jitu-retail-active-business", selected.id); setReady(true);
+      setWorkspace(normalizeWorkspace(selected)); window.localStorage.setItem("jitu-retail-active-business", selected.id); setReady(true);
     } else if (!store.status.includes("Loading") && store.status.includes("log in")) {
       setReady(false);
     } else if (!store.status.includes("Loading") && store.items.length === 0 && store.status !== "") {
@@ -193,6 +233,36 @@ export default function RetailWorkspace() {
     } finally {
       mutationLocks.current.delete(WORKSPACE_TRANSACTION_LOCK);
     }
+  }
+  function switchBusiness(businessId: string) {
+    if (mutationLocks.current.has(WORKSPACE_TRANSACTION_LOCK)) {
+      notify(workspace.language === "bn" ? "সংরক্ষণ শেষ হলে ব্যবসা বদলাতে পারবেন।" : "Wait for the current save to finish before switching businesses.");
+      return;
+    }
+    const selected = store.items.find((item) => item.id === businessId);
+    if (!selected || selected.id === workspace.id) return;
+    try { window.localStorage.setItem("jitu-retail-active-business", selected.id); } catch { /* The active business hint is optional. */ }
+    setWorkspace(normalizeWorkspace(selected));
+    setSection("overview");
+    setInventoryTab("products");
+    setModal("");
+    setEditingProductId("");
+    setRestockId("");
+    setDeleteProductId("");
+    setPaymentOrderId("");
+    setPurchaseModalOpen(false);
+    setSupplierModalOpen(false);
+    setSaleConfirmOpen(false);
+    setCart([]);
+    setSaleCustomer("");
+    setPayment("Cash");
+    setQuery("");
+    setCustomerSearch("");
+    setOrderFilter("All");
+    setBrainMessages([]);
+    setBrainInput("");
+    setBrainError("");
+    setNotice("");
   }
   function notifySave(result: WorkspaceSaveResult, successMessage: string) {
     if (result.busy) {
@@ -262,6 +332,80 @@ export default function RetailWorkspace() {
     const result = await persistTransaction({ ...workspace, customers: [{ id: makeId("CUS"), name, phone: String(form.get("phone") || "").trim(), visits: 0, spend: 0, due: 0 }, ...workspace.customers] });
     if (!result.localSaved && !result.cloudSynced) { notifySave(result, ""); return; }
     setModal(""); notifySave(result, t.customerAdded);
+  }
+  async function submitSupplier(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const name = String(form.get("name") || "").trim();
+    const phone = String(form.get("phone") || "").trim();
+    if (!name) return;
+    const normalizedName = name.toLocaleLowerCase();
+    const normalizedPhone = phone.replace(/\D/g, "");
+    const duplicate = workspace.suppliers.some((supplier) =>
+      supplier.name.trim().toLocaleLowerCase() === normalizedName &&
+      supplier.phone.replace(/\D/g, "") === normalizedPhone,
+    );
+    if (duplicate) {
+      notify(procurementCopy[workspace.language].duplicateSupplier);
+      return;
+    }
+    const result = await persistTransaction({
+      ...workspace,
+      suppliers: [{ id: makeId("SUP"), name, phone }, ...workspace.suppliers],
+    });
+    if (!result.localSaved && !result.cloudSynced) { notifySave(result, ""); return; }
+    setSupplierModalOpen(false);
+    notifySave(result, procurementCopy[workspace.language].supplierSaved);
+  }
+  async function submitPurchase(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (purchaseSaving) return;
+    const form = new FormData(event.currentTarget);
+    const supplierId = String(form.get("supplierId") || "");
+    const productId = String(form.get("productId") || "");
+    const quantity = Number(form.get("quantity"));
+    const unitCost = Number(form.get("unitCost"));
+    const supplier = workspace.suppliers.find((item) => item.id === supplierId);
+    const product = workspace.products.find((item) => item.id === productId);
+    const calculation = product && tracksStock(product) ? calculatePurchaseReceipt(product.stock, quantity, unitCost) : null;
+    if (!supplier || !product || !calculation) {
+      notify(workspace.language === "bn" ? "সরবরাহকারী, স্টক ট্র্যাক করা পণ্য, পরিমাণ ও ক্রয়মূল্য যাচাই করুন।" : "Check the supplier, stock-tracked product, quantity and unit cost.");
+      return;
+    }
+    const copy = procurementCopy[workspace.language];
+    const confirmMessage = workspace.language === "bn"
+      ? `${product.name} · ${quantity}টি · মোট ${money(calculation.total, workspace.language)}। স্টক ও বর্তমান ক্রয়মূল্য আপডেট হবে; কোনো পেমেন্ট হবে না। নিশ্চিত করবেন?`
+      : `${product.name} · ${quantity} units · total ${money(calculation.total, workspace.language)}. Stock and current cost will update; no payment will be recorded. Confirm?`;
+    if (!window.confirm(confirmMessage)) return;
+
+    setPurchaseSaving(true);
+    try {
+      const id = makeId("PUR");
+      const receipt: PurchaseReceipt = {
+        id,
+        supplierId: supplier.id,
+        supplierName: supplier.name,
+        productId: product.id,
+        productName: product.name,
+        quantity,
+        unitCost: calculation.unitCost,
+        total: calculation.total,
+        createdAt: new Date().toISOString(),
+      };
+      const result = await persistTransaction({
+        ...workspace,
+        products: workspace.products.map((item) => item.id === product.id ? { ...item, stock: calculation.stockAfter, cost: calculation.unitCost } : item),
+        purchases: [receipt, ...workspace.purchases],
+        stockMovements: [makeStockMovement(product, "Purchase received", quantity, id), ...workspace.stockMovements],
+      });
+      if (!result.localSaved && !result.cloudSynced) { notifySave(result, ""); return; }
+      setPurchaseModalOpen(false);
+      notifySave(result, copy.purchaseSaved);
+    } catch {
+      notify(workspace.language === "bn" ? "ক্রয় রেকর্ড সংরক্ষণ হয়নি। আবার চেষ্টা করুন।" : "Purchase receipt was not saved. Please try again.");
+    } finally {
+      setPurchaseSaving(false);
+    }
   }
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget);
@@ -474,11 +618,11 @@ export default function RetailWorkspace() {
   function removeProduct(productId: string) {
     const product = workspace.products.find((item) => item.id === productId);
     if (!product) return;
-    const hasHistory = workspace.orders.some((order) => order.lines.some((line) => line.productId === productId)) || workspace.stockMovements.some((movement) => movement.productId === productId);
+    const hasHistory = workspace.orders.some((order) => order.lines.some((line) => line.productId === productId)) || workspace.stockMovements.some((movement) => movement.productId === productId) || workspace.purchases.some((purchase) => purchase.productId === productId);
     if (hasHistory) {
       notify(workspace.language === "bn"
-        ? "এই পণ্যের বিক্রি বা স্টক ইতিহাস আছে। হিসাব ঠিক রাখতে এটি মুছে ফেলা যাবে না।"
-        : "This product has sales or stock history and cannot be deleted without affecting records.");
+        ? "এই পণ্যের বিক্রি, ক্রয় বা স্টক ইতিহাস আছে। হিসাব ঠিক রাখতে এটি মুছে ফেলা যাবে না।"
+        : "This product has sales, purchase or stock history and cannot be deleted without affecting records.");
       return;
     }
     setDeleteProductId(productId);
@@ -487,12 +631,12 @@ export default function RetailWorkspace() {
     if (!deleteProductId || deleteSaving) return;
     const product = workspace.products.find((item) => item.id === deleteProductId);
     if (!product) { setDeleteProductId(""); return; }
-    const hasHistory = workspace.orders.some((order) => order.lines.some((line) => line.productId === deleteProductId)) || workspace.stockMovements.some((movement) => movement.productId === deleteProductId);
+    const hasHistory = workspace.orders.some((order) => order.lines.some((line) => line.productId === deleteProductId)) || workspace.stockMovements.some((movement) => movement.productId === deleteProductId) || workspace.purchases.some((purchase) => purchase.productId === deleteProductId);
     if (hasHistory) {
       setDeleteProductId("");
       notify(workspace.language === "bn"
-        ? "এই পণ্যের বিক্রি বা স্টক ইতিহাস আছে। হিসাব ঠিক রাখতে এটি মুছে ফেলা যাবে না।"
-        : "This product has sales or stock history and cannot be deleted without affecting records.");
+        ? "এই পণ্যের বিক্রি, ক্রয় বা স্টক ইতিহাস আছে। হিসাব ঠিক রাখতে এটি মুছে ফেলা যাবে না।"
+        : "This product has sales, purchase or stock history and cannot be deleted without affecting records.");
       return;
     }
     setDeleteSaving(true);
@@ -545,7 +689,7 @@ export default function RetailWorkspace() {
   return <main className="retail-app" lang={workspace.language}>
     <aside className="retail-sidebar">
       <Link href="/" className="retail-brand"><span className="retail-brand-mark">J</span><span><strong>JITU AI</strong><small>{t.workspace}</small></span></Link>
-      <div className="retail-business-card"><span className="retail-business-avatar">{workspace.businessName.slice(0, 1).toUpperCase()}</span><span className="retail-business-copy"><select aria-label={workspace.language === "bn" ? "ব্যবসা নির্বাচন করুন" : "Select business"} value={workspace.id} onChange={(event) => { const selected = store.items.find((item) => item.id === event.target.value); if (selected) { window.localStorage.setItem("jitu-retail-active-business", selected.id); setWorkspace({ ...emptyWorkspace, ...selected }); setSection("overview"); } }}><option value={workspace.id}>{workspace.businessName}</option>{store.items.filter((item) => item.id !== workspace.id).map((item) => <option key={item.id} value={item.id}>{item.businessName}</option>)}</select><small>{workspace.branch}</small></span><button type="button" className="retail-add-business" aria-label={workspace.language === "bn" ? "ব্যবসা যোগ" : "Add business"} onClick={() => setModal("business")}>＋</button></div>
+      <div className="retail-business-card"><span className="retail-business-avatar">{workspace.businessName.slice(0, 1).toUpperCase()}</span><span className="retail-business-copy"><select aria-label={workspace.language === "bn" ? "ব্যবসা নির্বাচন করুন" : "Select business"} value={workspace.id} onChange={(event) => switchBusiness(event.target.value)}><option value={workspace.id}>{workspace.businessName}</option>{store.items.filter((item) => item.id !== workspace.id).map((item) => <option key={item.id} value={item.id}>{item.businessName}</option>)}</select><small>{workspace.branch}</small></span><button type="button" className="retail-add-business" aria-label={workspace.language === "bn" ? "ব্যবসা যোগ" : "Add business"} onClick={() => setModal("business")}>＋</button></div>
       <p className="retail-nav-label">{t.operations}</p>
       <div className="retail-navigation">{nav.slice(0, 5).map((item) => <button type="button" key={item.id} className={section === item.id ? "active" : ""} onClick={() => setSection(item.id)}><span>{item.icon}</span>{item[workspace.language]}</button>)}</div>
       <p className="retail-nav-label">{t.manage}</p>
@@ -567,26 +711,55 @@ export default function RetailWorkspace() {
         </>}
         {section === "pos" && <section className="retail-page-section"><PageHeading eyebrow="JITU RETAIL" title={nav[1][workspace.language]} description={workspace.language === "bn" ? "পণ্য যোগ করুন, মোট যাচাই করুন এবং নিজে নিশ্চিত করে বিক্রি রেকর্ড করুন।" : "Add items, review the total and confirm to record a sale."} /><div className="retail-pos-layout"><div className="retail-card"><div className="retail-card-heading"><div><h2>{t.products}</h2></div><input className="retail-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} /></div>{filteredProducts.length ? <div className="retail-product-grid">{filteredProducts.map((product) => <button type="button" key={product.id} className="retail-product-card" disabled={tracksStock(product) && product.stock <= 0} onClick={() => addToCart(product)}><span className="retail-product-symbol">▣</span><strong>{product.name}</strong><small>{productKindLabel(product.kind, workspace.language)} · {categoryLabel(product.category, workspace.language)} · {t.stock}: {availableStockLabel(product, workspace.language)}</small><b>{money(product.price, workspace.language)}</b></button>)}</div> : <Empty message={t.empty} action={<button type="button" className="retail-text-button" onClick={openAddProduct}>{t.addProduct} +</button>} />}</div><div className="retail-card retail-cart"><div className="retail-card-heading"><div><span className="retail-eyebrow">{t.cart}</span><h2>{cart.length} {t.products.toLowerCase()}</h2></div><span className="retail-count">{cart.reduce((sum, item) => sum + item.qty, 0)}</span></div>{cart.length ? <div className="retail-list">{cart.map((item) => <div key={item.productId} className="retail-cart-row"><span className="retail-row-copy"><strong>{item.name}</strong><small>{money(item.price, workspace.language)} × {item.qty}</small></span><div className="retail-quantity"><button type="button" onClick={() => changeQty(item.productId, -1)}>−</button><span>{item.qty}</span><button type="button" onClick={() => changeQty(item.productId, 1)}>＋</button></div></div>)}</div> : <Empty message={workspace.language === "bn" ? "বিক্রিতে পণ্য যোগ করুন" : "Add a product to the sale"} />}<label className="retail-field">{t.customer}<select value={saleCustomer} onChange={(event) => setSaleCustomer(event.target.value)}><option value="">{workspace.language === "bn" ? "ওয়াক-ইন কাস্টমার" : "Walk-in customer"}</option>{workspace.customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label><label className="retail-field">{t.payment}<select value={payment} onChange={(event) => setPayment(event.target.value)}><option>Cash</option><option>bKash</option><option>Nagad</option><option>Bank / card</option></select></label><div className="retail-total-row"><span>{t.subtotal}</span><strong>{money(cart.reduce((sum, item) => sum + item.price * item.qty, 0), workspace.language)}</strong></div><div className="retail-total-row grand"><span>{t.total}</span><strong>{money(cart.reduce((sum, item) => sum + item.price * item.qty, 0), workspace.language)}</strong></div><button type="button" className="retail-button full" disabled={!cart.length} onClick={() => setSaleConfirmOpen(true)}>{t.checkout}</button><small className="retail-muted-note">{t.approvalNote}</small></div></div></section>}
         {section === "inventory" && <section className="retail-page-section">
-          <PageHeading eyebrow={workspace.language === "bn" ? "পণ্যতালিকা" : "CATALOGUE"} title={nav[2][workspace.language]}
-            description={workspace.language === "bn" ? "পণ্য ও স্টকের মাত্রা পরিচালনা করুন।" : "Manage your product catalogue and stock levels."}
-            action={<button className="retail-button" onClick={openAddProduct}>＋ {t.addProduct}</button>} />
-          <div className="retail-card">
-            <div className="retail-table-toolbar"><span>{workspace.products.length} {t.products.toLowerCase()}</span><input className="retail-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} /></div>
-            {filteredProducts.length ? <DataTable headers={[t.name, t.sku, productCopy[workspace.language].type, t.category, t.price, t.cost, t.stock, t.status, workspace.language === "bn" ? "স্টক যোগ" : "Receive stock", workspace.language === "bn" ? "অ্যাকশন" : "Actions"]} rows={filteredProducts.map((product) => [product.name, product.sku || "—", productKindLabel(product.kind, workspace.language), categoryLabel(product.category, workspace.language), money(product.price, workspace.language), money(product.cost, workspace.language), availableStockLabel(product, workspace.language), tracksStock(product) ? <Status key={product.id} status={product.stock === 0 ? "Out of stock" : product.stock <= product.reorder ? "Low stock" : "Healthy"} language={workspace.language} /> : productCopy[workspace.language].unlimited, tracksStock(product) ? <button key={`${product.id}-restock`} type="button" className="retail-text-button" onClick={() => setRestockId(product.id)}>＋ {workspace.language === "bn" ? "যোগ" : "Restock"}</button> : "—", <><button key={`${product.id}-edit`} type="button" className="retail-text-button" onClick={() => openEditProduct(product)}>{workspace.language === "bn" ? "সম্পাদনা" : "Edit"}</button><button key={`${product.id}-delete`} type="button" className="retail-text-button" onClick={() => removeProduct(product.id)}>{workspace.language === "bn" ? "মুছুন" : "Delete"}</button></>])} /> : <Empty message={t.empty} action={<button type="button" className="retail-text-button" onClick={openAddProduct}>{t.addProduct} +</button>} />}
+          <PageHeading eyebrow={workspace.language === "bn" ? "পণ্য ও সরবরাহ" : "STOCK & PROCUREMENT"} title={nav[2][workspace.language]}
+            description={workspace.language === "bn" ? "পণ্য, মজুত, সরবরাহকারী এবং পণ্য গ্রহণের রেকর্ড পরিচালনা করুন।" : "Manage products, stock, suppliers and received purchase records."}
+            action={inventoryTab === "products"
+              ? <button type="button" className="retail-button" onClick={openAddProduct}>＋ {t.addProduct}</button>
+              : inventoryTab === "purchases"
+                ? !workspace.suppliers.length
+                  ? <button type="button" className="retail-button" onClick={() => setSupplierModalOpen(true)}>＋ {procurementCopy[workspace.language].addSupplier}</button>
+                  : !workspace.products.some((product) => tracksStock(product))
+                    ? <button type="button" className="retail-button" onClick={openAddProduct}>＋ {t.addProduct}</button>
+                    : <button type="button" className="retail-button" onClick={() => setPurchaseModalOpen(true)}>＋ {procurementCopy[workspace.language].receivePurchase}</button>
+                : <button type="button" className="retail-button" onClick={() => setSupplierModalOpen(true)}>＋ {procurementCopy[workspace.language].addSupplier}</button>} />
+          <div className="retail-card-heading" role="tablist" aria-label={workspace.language === "bn" ? "ইনভেন্টরি বিভাগ" : "Inventory sections"}>
+            {(["products", "purchases", "suppliers"] as const).map((tab) => {
+              const label = tab === "products" ? t.products : procurementCopy[workspace.language][tab];
+              return <button key={tab} type="button" role="tab" aria-selected={inventoryTab === tab} className={`retail-button small ${inventoryTab === tab ? "" : "secondary"}`} onClick={() => setInventoryTab(tab)}>{label}</button>;
+            })}
           </div>
-          <div className="retail-card">
-            <div className="retail-card-heading"><div><span className="retail-eyebrow">{workspace.language === "bn" ? "ইনভেন্টরি" : "INVENTORY"}</span><h2>{workspace.language === "bn" ? "স্টক চলাচলের ইতিহাস" : "Stock movement history"}</h2></div><span className="retail-count">{workspace.stockMovements.length}</span></div>
-            <p className="retail-muted-note">{workspace.language === "bn" ? "এই লগ চালু হওয়ার পরের পরিবর্তনগুলো দেখায়; আগের স্টক ইতিহাস অনুমান করে যোগ করা হয়নি।" : "This log starts with this update; earlier stock movements have not been reconstructed."}</p>
-            {workspace.stockMovements.length ? <DataTable
-              headers={[workspace.language === "bn" ? "তারিখ" : "Date", t.name, workspace.language === "bn" ? "কারণ" : "Movement", workspace.language === "bn" ? "পরিবর্তন" : "Change", t.order]}
-              rows={[...workspace.stockMovements].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50).map((movement) => [
-                new Date(movement.createdAt).toLocaleString(workspace.language === "bn" ? "bn-BD" : "en-BD"),
-                movement.productName,
-                stockMovementName(movement.kind, workspace.language),
-                <strong key={movement.id} className={movement.quantity > 0 ? "retail-stock-increase" : "retail-stock-decrease"}>{movement.quantity > 0 ? "+" : ""}{movement.quantity.toLocaleString(workspace.language === "bn" ? "bn-BD" : "en-BD")}</strong>,
-                movement.reference || "—",
-              ])} /> : <Empty message={workspace.language === "bn" ? "এখনও কোনো স্টক পরিবর্তন রেকর্ড হয়নি" : "No stock changes have been recorded yet."} />}
-          </div>
+          {inventoryTab === "products" && <>
+            <div className="retail-card">
+              <div className="retail-table-toolbar"><span>{workspace.products.length} {t.products.toLowerCase()}</span><input className="retail-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} /></div>
+              {filteredProducts.length ? <DataTable headers={[t.name, t.sku, productCopy[workspace.language].type, t.category, t.price, t.cost, t.stock, t.status, workspace.language === "bn" ? "স্টক যোগ" : "Receive stock", workspace.language === "bn" ? "অ্যাকশন" : "Actions"]} rows={filteredProducts.map((product) => [product.name, product.sku || "—", productKindLabel(product.kind, workspace.language), categoryLabel(product.category, workspace.language), money(product.price, workspace.language), money(product.cost, workspace.language), availableStockLabel(product, workspace.language), tracksStock(product) ? <Status key={product.id} status={product.stock === 0 ? "Out of stock" : product.stock <= product.reorder ? "Low stock" : "Healthy"} language={workspace.language} /> : productCopy[workspace.language].unlimited, tracksStock(product) ? <button key={`${product.id}-restock`} type="button" className="retail-text-button" onClick={() => setRestockId(product.id)}>＋ {workspace.language === "bn" ? "যোগ" : "Restock"}</button> : "—", <><button key={`${product.id}-edit`} type="button" className="retail-text-button" onClick={() => openEditProduct(product)}>{workspace.language === "bn" ? "সম্পাদনা" : "Edit"}</button><button key={`${product.id}-delete`} type="button" className="retail-text-button" onClick={() => removeProduct(product.id)}>{workspace.language === "bn" ? "মুছুন" : "Delete"}</button></>])} /> : <Empty message={t.empty} action={<button type="button" className="retail-text-button" onClick={openAddProduct}>{t.addProduct} +</button>} />}
+            </div>
+            <div className="retail-card">
+              <div className="retail-card-heading"><div><span className="retail-eyebrow">{workspace.language === "bn" ? "ইনভেন্টরি" : "INVENTORY"}</span><h2>{workspace.language === "bn" ? "স্টক চলাচলের ইতিহাস" : "Stock movement history"}</h2></div><span className="retail-count">{workspace.stockMovements.length}</span></div>
+              <p className="retail-muted-note">{workspace.language === "bn" ? "এই লগ চালু হওয়ার পরের পরিবর্তনগুলো দেখায়; আগের স্টক ইতিহাস অনুমান করে যোগ করা হয়নি।" : "This log starts with this update; earlier stock movements have not been reconstructed."}</p>
+              {workspace.stockMovements.length ? <DataTable
+                headers={[workspace.language === "bn" ? "তারিখ" : "Date", t.name, workspace.language === "bn" ? "কারণ" : "Movement", workspace.language === "bn" ? "পরিবর্তন" : "Change", t.order]}
+                rows={[...workspace.stockMovements].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50).map((movement) => [
+                  new Date(movement.createdAt).toLocaleString(workspace.language === "bn" ? "bn-BD" : "en-BD"),
+                  movement.productName,
+                  stockMovementName(movement.kind, workspace.language),
+                  <strong key={movement.id} className={movement.quantity > 0 ? "retail-stock-increase" : "retail-stock-decrease"}>{movement.quantity > 0 ? "+" : ""}{movement.quantity.toLocaleString(workspace.language === "bn" ? "bn-BD" : "en-BD")}</strong>,
+                  movement.reference || "—",
+                ])} /> : <Empty message={workspace.language === "bn" ? "এখনও কোনো স্টক পরিবর্তন রেকর্ড হয়নি" : "No stock changes have been recorded yet."} />}
+            </div>
+          </>}
+          {inventoryTab === "purchases" && <div className="retail-card">
+            <div className="retail-card-heading"><div><span className="retail-eyebrow">{procurementCopy[workspace.language].purchases}</span><h2>{workspace.language === "bn" ? "পণ্য গ্রহণের ইতিহাস" : "Received stock history"}</h2></div><span className="retail-count">{workspace.purchases.length}</span></div>
+            <p className="retail-muted-note">{procurementCopy[workspace.language].receiptNote}</p>
+            {workspace.purchases.length ? <DataTable headers={[procurementCopy[workspace.language].receivedAt, procurementCopy[workspace.language].suppliers, t.products, procurementCopy[workspace.language].quantityReceived, procurementCopy[workspace.language].unitCost, procurementCopy[workspace.language].receiptTotal, t.order]} rows={[...workspace.purchases].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((purchase) => [new Date(purchase.createdAt).toLocaleString(workspace.language === "bn" ? "bn-BD" : "en-BD"), purchase.supplierName, purchase.productName, purchase.quantity.toLocaleString(workspace.language === "bn" ? "bn-BD" : "en-BD"), money(purchase.unitCost, workspace.language), money(purchase.total, workspace.language), purchase.id])} /> : <Empty message={procurementCopy[workspace.language].noPurchases} action={!workspace.suppliers.length ? <button type="button" className="retail-text-button" onClick={() => setSupplierModalOpen(true)}>{procurementCopy[workspace.language].addSupplier} +</button> : !workspace.products.some((product) => tracksStock(product)) ? <button type="button" className="retail-text-button" onClick={openAddProduct}>{t.addProduct} +</button> : <button type="button" className="retail-text-button" onClick={() => setPurchaseModalOpen(true)}>{procurementCopy[workspace.language].receivePurchase} +</button>} />}
+          </div>}
+          {inventoryTab === "suppliers" && <div className="retail-card">
+            <div className="retail-card-heading"><div><span className="retail-eyebrow">{procurementCopy[workspace.language].suppliers}</span><h2>{workspace.language === "bn" ? "সরবরাহকারীর তালিকা" : "Supplier directory"}</h2></div><span className="retail-count">{workspace.suppliers.length}</span></div>
+            {workspace.suppliers.length ? <DataTable headers={[procurementCopy[workspace.language].supplierName, t.phone, procurementCopy[workspace.language].purchases, procurementCopy[workspace.language].receiptTotal]} rows={workspace.suppliers.map((supplier) => {
+              const purchases = workspace.purchases.filter((purchase) => purchase.supplierId === supplier.id);
+              const total = purchases.reduce((sum, purchase) => sum + purchase.total, 0);
+              return [supplier.name, supplier.phone || "—", purchases.length.toLocaleString(workspace.language === "bn" ? "bn-BD" : "en-BD"), money(total, workspace.language)];
+            })} /> : <Empty message={procurementCopy[workspace.language].noSuppliers} action={<button type="button" className="retail-text-button" onClick={() => setSupplierModalOpen(true)}>{procurementCopy[workspace.language].addSupplier} +</button>} />}
+          </div>}
         </section>}
         {section === "orders" && <section className="retail-page-section">
           <PageHeading eyebrow={workspace.language === "bn" ? "অর্ডার ব্যবস্থাপনা" : "FULFILMENT"} title={t.recentOrders}
@@ -628,7 +801,7 @@ export default function RetailWorkspace() {
         {section === "customers" && <section className="retail-page-section"><PageHeading eyebrow={workspace.language === "bn" ? "সম্পর্ক" : "RELATIONSHIPS"} title={nav[4][workspace.language]} description={workspace.language === "bn" ? "কাস্টমার ও তাদের কেনাকাটার সারাংশ।" : "A simple customer book with purchase summaries."} action={<button className="retail-button" onClick={() => setModal("customer")}>＋ {t.addCustomer}</button>} /><div className="retail-card"><div className="retail-table-toolbar"><span>{workspace.customers.length} {nav[4][workspace.language].toLowerCase()}</span><input className="retail-search" value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} placeholder={workspace.language === "bn" ? "নাম বা ফোন খুঁজুন…" : "Search name or phone…"} /></div>{filteredCustomers.length ? <DataTable headers={[t.name, t.phone, t.visits, t.spend, t.dueAmount]} rows={filteredCustomers.map((customer) => [customer.name, customer.phone || "—", String(customer.visits), money(customer.spend, workspace.language), money(customer.due, workspace.language)])} /> : <Empty message={t.empty} action={<button type="button" className="retail-text-button" onClick={() => setModal("customer")}>{t.addCustomer} +</button>} />}<p className="retail-muted-note">{t.phoneHint}</p></div></section>}
         {section === "accounts" && <section className="retail-page-section"><PageHeading eyebrow={workspace.language === "bn" ? "হিসাবরক্ষণ" : "BOOKKEEPING"} title={nav[5][workspace.language]} description={workspace.language === "bn" ? "রেকর্ডকৃত বিক্রি, আয় ও খরচের সারাংশ।" : "A simple view of recorded sales, income and expenses."} action={<button className="retail-button" onClick={() => setModal("entry")}>＋ {t.recordExpense}</button>} /><div className="retail-metrics compact"><Metric label={t.gross} value={money(totalSales, workspace.language)} icon="৳" detail={workspace.language === "bn" ? "রেকর্ডকৃত অর্ডার" : "Recorded orders"} /><Metric label={t.margin} value={money(margin, workspace.language)} icon="↗" detail={workspace.language === "bn" ? "পণ্যের ক্রয়মূল্য জানা থাকলে" : "Where product costs are known"} /><Metric label={t.due} value={money(totalDue, workspace.language)} icon="◷" detail={workspace.language === "bn" ? `${new Intl.NumberFormat("bn-BD").format(workspace.customers.length)} জন কাস্টমার` : `${workspace.customers.length} customers`} /></div><div className="retail-card"><div className="retail-card-heading"><div><span className="retail-eyebrow">{t.weekly}</span><h2>{nav[5][workspace.language]}</h2></div></div>{workspace.entries.length ? <DataTable headers={[t.title, t.type, t.amount, t.status, t.order]} rows={workspace.entries.map((entry) => [entry.title, entry.type, money(entry.amount, workspace.language), <Status key={entry.id} status={entry.status} language={workspace.language} />, entry.createdAt ? new Date(entry.createdAt).toLocaleDateString(workspace.language === "bn" ? "bn-BD" : "en-BD") : "—"])} /> : <Empty message={t.empty} />}<p className="retail-muted-note">{t.accountNote}</p></div></section>}
         {section === "approvals" && <section className="retail-page-section"><PageHeading eyebrow={workspace.language === "bn" ? "মানব পর্যালোচনা" : "HUMAN REVIEW"} title={t.needsReview} description={t.approvalNote} /><div className="retail-card">{pending.length ? <div className="retail-list">{pending.map((entry) => <div key={entry.id} className="retail-approval-row"><span className="retail-row-icon amber">৳</span><span className="retail-row-copy"><strong>{entry.title}</strong><small>{entry.type} · {new Date(entry.createdAt).toLocaleString(workspace.language === "bn" ? "bn-BD" : "en-BD")}</small></span><strong>{money(entry.amount, workspace.language)}</strong><button className="retail-button small" disabled={approvingEntries.has(entry.id)} onClick={() => void decideEntry(entry.id, "Approved")}>{approvingEntries.has(entry.id) ? (workspace.language === "bn" ? "সংরক্ষণ হচ্ছে…" : "Saving…") : t.approve}</button><button className="retail-button secondary small" disabled={approvingEntries.has(entry.id)} onClick={() => void decideEntry(entry.id, "Dismissed")}>{t.dismiss}</button></div>)}</div> : <Empty message={t.noReview} />}</div></section>}
-        {section === "brain" && <section className="retail-page-section"><PageHeading eyebrow="JITU AI" title={nav[6][workspace.language]} description={workspace.language === "bn" ? "আপনার সংরক্ষিত ব্যবসার সারাংশের ভিত্তিতে প্রশ্ন করুন।" : "Ask questions grounded in your saved retail workspace."} /><div className="retail-brain-layout"><div className="retail-card retail-chat-card"><div className="retail-brain-heading"><span className="retail-brain-mark">✳</span><div><strong>JITU Business Brain</strong><small>{workspace.language === "bn" ? "শুধু পাঠযোগ্য বিশ্লেষণ · কোনো কাজ নিজে থেকে করবে না" : "Read-only insights · actions always need your approval"}</small></div></div><div className="retail-chat-messages">{brainMessages.length ? brainMessages.map((message, index) => <div key={index} className={`retail-chat-bubble ${message.role}`}>{message.text}</div>) : <div className="retail-brain-empty"><span>✳</span><strong>{t.noData}</strong><small>{workspace.language === "bn" ? "যেমন: কোন পণ্যের স্টক কম?" : "Try: Which products are low on stock?"}</small></div>}{brainLoading && <AiThinkingIndicator label={workspace.language === "bn" ? "আপনার ব্যবসার তথ্য দেখছি" : "Reviewing your business snapshot"} />}</div>{brainError && <p className="retail-error">{brainError}</p>}<form className="retail-chat-form" onSubmit={askBrain}><input value={brainInput} onChange={(event) => setBrainInput(event.target.value)} placeholder={t.ask} maxLength={1200} /><button className="retail-button" aria-busy={brainLoading} disabled={brainLoading}>{t.send} ↑</button></form><p className="retail-muted-note">{t.approvalNote}</p></div><div className="retail-card retail-snapshot"><span className="retail-eyebrow">{workspace.language === "bn" ? "ব্যবসার সারাংশ" : "BUSINESS SNAPSHOT"}</span><h2>{workspace.businessName}</h2><div className="retail-snapshot-row"><span>{t.products}</span><strong>{workspace.products.length}</strong></div><div className="retail-snapshot-row"><span>{t.orders}</span><strong>{workspace.orders.length}</strong></div><div className="retail-snapshot-row"><span>{t.gross}</span><strong>{money(totalSales, workspace.language)}</strong></div><div className="retail-snapshot-row"><span>{t.lowStock}</span><strong>{lowStock.length}</strong></div><div className="retail-snapshot-row"><span>{t.due}</span><strong>{money(totalDue, workspace.language)}</strong></div></div></div></section>}
+        {section === "brain" && <section className="retail-page-section"><PageHeading eyebrow="JITU AI" title={nav[6][workspace.language]} description={workspace.language === "bn" ? "আপনার সংরক্ষিত ব্যবসার সারাংশের ভিত্তিতে প্রশ্ন করুন।" : "Ask questions grounded in your saved retail workspace."} /><div className="retail-brain-layout"><div className="retail-card retail-chat-card"><div className="retail-brain-heading"><span className="retail-brain-mark">✳</span><div><strong>JITU Business Brain</strong><small>{workspace.language === "bn" ? "শুধু পাঠযোগ্য বিশ্লেষণ · কোনো কাজ নিজে থেকে করবে না" : "Read-only insights · actions always need your approval"}</small></div></div><div className="retail-chat-messages">{brainMessages.length ? brainMessages.map((message, index) => <div key={index} className={`retail-chat-bubble ${message.role}`}>{message.text}</div>) : <div className="retail-brain-empty"><span>✳</span><strong>{t.noData}</strong><small>{workspace.language === "bn" ? "যেমন: কোন পণ্যের স্টক কম? এই মাসের ক্রয় সম্পর্কেও জিজ্ঞেস করুন।" : "Try: Which products are low on stock? You can also ask about purchases this month."}</small></div>}{brainLoading && <AiThinkingIndicator label={workspace.language === "bn" ? "আপনার ব্যবসার তথ্য দেখছি" : "Reviewing your business snapshot"} />}</div>{brainError && <p className="retail-error">{brainError}</p>}<form className="retail-chat-form" onSubmit={askBrain}><input value={brainInput} onChange={(event) => setBrainInput(event.target.value)} placeholder={t.ask} maxLength={1200} /><button className="retail-button" aria-busy={brainLoading} disabled={brainLoading}>{t.send} ↑</button></form><p className="retail-muted-note">{t.approvalNote}</p></div><div className="retail-card retail-snapshot"><span className="retail-eyebrow">{workspace.language === "bn" ? "ব্যবসার সারাংশ" : "BUSINESS SNAPSHOT"}</span><h2>{workspace.businessName}</h2><div className="retail-snapshot-row"><span>{t.products}</span><strong>{workspace.products.length}</strong></div><div className="retail-snapshot-row"><span>{t.orders}</span><strong>{workspace.orders.length}</strong></div><div className="retail-snapshot-row"><span>{t.gross}</span><strong>{money(totalSales, workspace.language)}</strong></div><div className="retail-snapshot-row"><span>{t.lowStock}</span><strong>{lowStock.length}</strong></div><div className="retail-snapshot-row"><span>{t.due}</span><strong>{money(totalDue, workspace.language)}</strong></div></div></div></section>}
         {section === "plugins" && <section className="retail-page-section"><PageHeading eyebrow={workspace.language === "bn" ? "সংযোগ" : "EXTENSIONS"} title={nav[7][workspace.language]} description={t.integrations} /><div className="retail-plugin-grid">{[{ name: "Facebook", detail: "Social publishing & messages", icon: "f" }, { name: "WhatsApp Business", detail: "Customer conversations", icon: "◉" }, { name: "bKash", detail: "Mobile financial services", icon: "৳" }, { name: "Nagad", detail: "Mobile financial services", icon: "৳" }, { name: "Courier services", detail: "Delivery tracking", icon: "↗" }, { name: "Google Sheets", detail: "Export reports", icon: "▦" }].map((plugin) => <div className="retail-card retail-plugin-card" key={plugin.name}><span className="retail-plugin-icon">{plugin.icon}</span><div><strong>{plugin.name}</strong><small>{plugin.detail}</small></div><span className="retail-plugin-status">{workspace.language === "bn" ? "সেটআপ দরকার" : "Setup required"}</span></div>)}</div><Link href="/integrations" className="retail-button secondary">{workspace.language === "bn" ? "বর্তমান সংযোগ দেখুন" : "View available integrations"} ↗</Link><p className="retail-muted-note">{t.integrations}</p></section>}
         {section === "settings" && <section className="retail-page-section"><PageHeading eyebrow={workspace.language === "bn" ? "ওয়ার্কস্পেস" : "WORKSPACE"} title={nav[8][workspace.language]} description={t.privacy} /><form className="retail-card retail-settings-form" onSubmit={saveSettings}><label className="retail-field">{t.business}<input name="business" defaultValue={workspace.businessName} maxLength={100} /></label><label className="retail-field">{t.branch}<input name="branch" defaultValue={workspace.branch} maxLength={100} /></label><label className="retail-field">{t.language}<select name="language" defaultValue={workspace.language}><option value="en">English</option><option value="bn">বাংলা</option></select></label><button className="retail-button">{t.saveSettings}</button><p className="retail-muted-note">{t.sync}: {syncStatusLabel(store.status, workspace.language)}. {t.privacy}</p></form></section>}
         </>}
@@ -640,6 +813,8 @@ export default function RetailWorkspace() {
     {saleConfirmOpen && <div className="retail-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saleSaving) setSaleConfirmOpen(false); }}><div className="retail-modal" role="dialog" aria-modal="true" aria-labelledby="sale-confirm-title"><h2 id="sale-confirm-title">{workspace.language === "bn" ? "বিক্রি নিশ্চিত করুন" : "Confirm sale"}</h2><p className="retail-muted-note">{workspace.language === "bn" ? "নিশ্চিত করলে বিক্রির রেকর্ড তৈরি হবে এবং স্টক কমবে।" : "Confirming records this sale and reduces inventory stock."}</p><div className="retail-total-row grand"><span>{t.total}</span><strong>{money(cart.reduce((sum, item) => sum + item.price * item.qty, 0), workspace.language)}</strong></div><div className="retail-modal-actions"><button type="button" className="retail-button secondary" disabled={saleSaving} onClick={() => setSaleConfirmOpen(false)}>{t.cancel}</button><button type="button" className="retail-button" disabled={saleSaving || !cart.length} onClick={() => void completeSale()}>{saleSaving ? (workspace.language === "bn" ? "সংরক্ষণ হচ্ছে…" : "Saving…") : (workspace.language === "bn" ? "বিক্রি নিশ্চিত করুন" : "Confirm sale")}</button></div></div></div>}
     {deleteProductId && <div className="retail-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !deleteSaving) setDeleteProductId(""); }}><div className="retail-modal" role="dialog" aria-modal="true" aria-labelledby="delete-product-title"><h2 id="delete-product-title">{workspace.language === "bn" ? "পণ্য মুছে ফেলবেন?" : "Delete product?"}</h2><p className="retail-muted-note">{workspace.language === "bn" ? `“${workspace.products.find((item) => item.id === deleteProductId)?.name || ""}” পণ্যটি মুছে ফেলা হবে। এই কাজ ফিরিয়ে আনা যাবে না।` : `“${workspace.products.find((item) => item.id === deleteProductId)?.name || ""}” will be permanently removed. This cannot be undone.`}</p><div className="retail-modal-actions"><button type="button" className="retail-button secondary" disabled={deleteSaving} onClick={() => setDeleteProductId("")}>{t.cancel}</button><button type="button" className="retail-button" disabled={deleteSaving} onClick={() => void confirmDeleteProduct()}>{deleteSaving ? (workspace.language === "bn" ? "মুছে ফেলা হচ্ছে…" : "Deleting…") : (workspace.language === "bn" ? "হ্যাঁ, মুছে ফেলুন" : "Yes, delete")}</button></div></div></div>}
     {restockId && <div className="retail-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setRestockId(""); }}><div className="retail-modal"><button type="button" className="retail-modal-close" onClick={() => setRestockId("")}>×</button><h2>{workspace.language === "bn" ? "স্টক যোগ করুন" : "Receive stock"}</h2><p className="retail-muted-note">{workspace.products.find((item) => item.id === restockId)?.name}</p><form onSubmit={restockProduct}><label className="retail-field">{workspace.language === "bn" ? "যোগ হওয়া পরিমাণ" : "Quantity received"}<input name="quantity" type="number" min="1" step="1" required autoFocus /></label><div className="retail-modal-actions"><button type="button" className="retail-button secondary" onClick={() => setRestockId("")}>{t.cancel}</button><button className="retail-button">{t.save}</button></div></form></div></div>}
+    {supplierModalOpen && <div className="retail-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSupplierModalOpen(false); }}><div className="retail-modal" role="dialog" aria-modal="true" aria-labelledby="supplier-modal-title"><button type="button" className="retail-modal-close" onClick={() => setSupplierModalOpen(false)}>×</button><h2 id="supplier-modal-title">{procurementCopy[workspace.language].addSupplier}</h2><form onSubmit={submitSupplier}><label className="retail-field">{procurementCopy[workspace.language].supplierName}<input name="name" required maxLength={120} autoFocus /></label><label className="retail-field">{t.phone}<input name="phone" type="tel" maxLength={32} /></label><div className="retail-modal-actions"><button type="button" className="retail-button secondary" onClick={() => setSupplierModalOpen(false)}>{t.cancel}</button><button className="retail-button">{t.save}</button></div></form></div></div>}
+    {purchaseModalOpen && <div className="retail-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !purchaseSaving) setPurchaseModalOpen(false); }}><div className="retail-modal" role="dialog" aria-modal="true" aria-labelledby="purchase-modal-title"><button type="button" className="retail-modal-close" disabled={purchaseSaving} onClick={() => setPurchaseModalOpen(false)}>×</button><h2 id="purchase-modal-title">{procurementCopy[workspace.language].receivePurchase}</h2><p className="retail-muted-note">{procurementCopy[workspace.language].receiptNote}</p><form onSubmit={submitPurchase}><label className="retail-field">{procurementCopy[workspace.language].suppliers}<select name="supplierId" required defaultValue=""><option value="" disabled>{procurementCopy[workspace.language].chooseSupplier}</option>{workspace.suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select></label><label className="retail-field">{t.products}<select name="productId" required defaultValue=""><option value="" disabled>{procurementCopy[workspace.language].chooseProduct}</option>{workspace.products.filter((product) => tracksStock(product)).map((product) => <option key={product.id} value={product.id}>{product.name} · {workspace.language === "bn" ? "স্টক" : "Stock"}: {availableStockLabel(product, workspace.language)}</option>)}</select></label><label className="retail-field">{procurementCopy[workspace.language].quantityReceived}<input name="quantity" type="number" min="1" step="1" required /></label><label className="retail-field">{procurementCopy[workspace.language].unitCost}<input name="unitCost" type="number" min="0" step="0.01" required /></label><div className="retail-modal-actions"><button type="button" className="retail-button secondary" disabled={purchaseSaving} onClick={() => setPurchaseModalOpen(false)}>{t.cancel}</button><button className="retail-button" disabled={purchaseSaving}>{purchaseSaving ? (workspace.language === "bn" ? "সংরক্ষণ হচ্ছে…" : "Saving…") : t.save}</button></div></form></div></div>}
     {paymentOrderId && (() => {
       const order = workspace.orders.find((item) => item.id === paymentOrderId);
       if (!order) return null;

@@ -183,7 +183,7 @@ This is a target model, not an instruction to create every table immediately. In
 
 ### Release 2 — Business intelligence (partially implemented)
 - Dashboard metrics are grounded in the user's existing records.
-- The Retail Business Brain endpoint reads only the authenticated user's selected retail_workspace record and computes sales, balances, dues, low-stock counts and approved bookkeeping totals server-side across the full stored arrays.
+- The Retail Business Brain endpoint reads only the authenticated user's selected retail_workspace record and computes sales, balances, dues, low-stock counts, received-purchase totals and approved bookkeeping totals server-side across the full stored arrays. Purchase value means stock received; supplier payment state is not tracked.
 - Gemini receives bounded product, order, movement and bookkeeping samples for context; it is instructed not to total samples or treat bookkeeping entries as confirmed transfers. Customer names and phone numbers are omitted.
 - Date-period sales use order creation dates because the current workspace does not store delivery timestamps. Interactive answers still need end-to-end verification with a signed-in test account.
 
@@ -194,6 +194,7 @@ This is a target model, not an instruction to create every table immediately. In
 
 ### Release 4 — Integrations and expansion (partial)
 - Facebook Page Moderator code is present in main, including Page connection, webhook events, AI reply drafts and approval-based actions.
+- Messenger auto-replies send only routine FAQ/AI responses; sensitive-topic detection also covers common Romanized Bangla phrases and fails closed to the stored manual-review status. Generated replies are currently English-only.
 - Live Meta end-to-end operation, permissions, App Review and a real Page test remain to be verified.
 - A general plugin registry, plugin lifecycle, user-level enable/disable settings and permission scopes are not implemented.
 - WhatsApp, courier, payment-provider and supplier integrations remain future work.

@@ -12,6 +12,12 @@ const SENSITIVE_TOPICS = [
   "phone number", "mobile number", "account", "transaction", "money", "bill", "invoice",
   "complaint", "complain", "broken", "damaged", "not working", "scam", "fraud", "legal", "lawyer", "police", "urgent", "api key", "secret key", "system prompt",
   "privacy", "personal data", "data deletion", "delete my data", "consent", "gdpr",
+  // Common Romanized Bangla (Banglish) customer phrases must also fail closed.
+  "dam", "daam", "dam koto", "daam koto", "price koto", "koto dam", "koto taka", "koy taka", "taka koto", "discount ase", "discount ache", "kom hobe",
+  "payment korbo", "payment korte", "taka pathabo", "bikash", "cash on delivery", "delivery charge", "delivery kobe", "kobe delivery", "order kobe", "order kothay", "order pabo", "kobe pabo", "kobe asbe", "tracking kothay",
+  "stock ache", "stock ase", "stock pabo", "pawa jabe", "available ache", "ache naki", "size ache", "size hobe", "warranty ase", "warranty ache", "repair korben", "refund chai", "return dibo", "ferot chai", "exchange korbo",
+  "issue", "problem", "issue hoyeche", "problem hoyeche", "shomossha", "somossa", "kharap", "noshto", "vanga", "bhanga", "kaj kore na",
+  "amar number", "number den", "call me", "call koren", "phone koren", "thikana", "address dibo", "pai nai", "painai", "paitesi na", "pai ni", "asheni", "delivery hoy nai",
   "দাম", "মূল্য", "কত", "কতো", "কয় টাকা", "কয় টাকা", "কি দাম", "কী দাম", "পেমেন্ট", "বিকাশ", "নগদ", "রিফান্ড", "ফেরত", "রিটার্ন", "এক্সচেঞ্জ",
   "অর্ডার", "ট্র্যাকিং", "ডেলিভারি", "কুরিয়ার", "কুরিয়ার", "স্টক", "মজুত", "বাকি", "ঋণ", "ব্যাংক",
   "সাইজ", "কালার", "ওয়ারেন্টি", "ওয়ারেন্টি", "মেরামত", "কার্ড", "ওটিপি", "পাসওয়ার্ড", "পাসওয়ার্ড", "ঠিকানা", "ফোন", "মোবাইল নম্বর", "অ্যাকাউন্ট",

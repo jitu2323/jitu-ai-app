@@ -18,6 +18,10 @@ test("groups delivered sales and bookkeeping by the Bangladesh business date", (
       { type: "Income", status: "Approved", amount: 25, createdAt: "2026-11-10T18:36:00.000Z" },
       { type: "Expense", status: "Pending", amount: 40, createdAt: "2026-11-10T18:37:00.000Z" },
     ],
+    purchases: [
+      { total: 30, createdAt: "2026-11-10T18:50:00.000Z" },
+      { total: 20, createdAt: "2026-11-10T17:59:59.000Z" },
+    ],
   }, "2026-11-10T19:00:00.000Z");
 
   assert.equal(metrics.today, "2026-11-11");
@@ -36,6 +40,12 @@ test("groups delivered sales and bookkeeping by the Bangladesh business date", (
   assert.equal(metrics.approvedIncomeRecordsToday, 25);
   assert.equal(metrics.pendingApprovalCount, 1);
   assert.equal(metrics.pendingApprovalAmount, 40);
+  assert.equal(metrics.purchaseReceiptCount, 2);
+  assert.equal(metrics.purchaseReceiptsToday, 1);
+  assert.equal(metrics.purchaseReceiptsThisMonth, 2);
+  assert.equal(metrics.purchaseValueAllTime, 50);
+  assert.equal(metrics.purchaseValueToday, 30);
+  assert.equal(metrics.purchaseValueThisMonth, 50);
 });
 
 test("keeps recorded customer dues separate from settled order payments", () => {
@@ -62,6 +72,7 @@ test("normalizes malformed collection shapes and numeric values without throwing
     products: [null, { stock: "unknown", reorder: 4 }],
     customers: [null, { due: Number.POSITIVE_INFINITY }],
     entries: [null, { type: "Expense", status: "Approved", amount: Number.NaN, createdAt: "invalid-date" }],
+    purchases: [null, { total: "unknown", createdAt: "invalid-date" }],
   }, "invalid-now");
 
   assert.equal(metrics.today, "");
@@ -70,4 +81,7 @@ test("normalizes malformed collection shapes and numeric values without throwing
   assert.equal(metrics.unitsOnHand, 0);
   assert.equal(metrics.recordedDues, 0);
   assert.equal(metrics.approvedExpenseTotal, 0);
+  assert.equal(metrics.purchaseReceiptCount, 1);
+  assert.equal(metrics.purchaseValueAllTime, 0);
+  assert.equal(metrics.purchaseValueToday, 0);
 });
