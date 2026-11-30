@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# JITU AI
 
-## Getting Started
+**JITU AI** is a Bangla-and-English AI assistant project for small-business productivity.
 
-First, run the development server:
+**A product by JIJUM Labs** — an AI-powered technology company building software, SaaS products, intelligent automation and digital solutions.
+
+## Project
+
+This repository contains the JITU AI web application, built with Next.js App Router, TypeScript and Tailwind CSS.
+
+## Development
+
+```bash
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+## Available scripts
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run build
+npm start
+npm run lint
+npm run test:business-brain
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Product direction
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+JITU AI is designed to support everyday business tasks in Bangla and English. Existing application functionality should be treated as the source of truth; this README does not imply that every planned feature is production-ready.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Brand structure
 
-## Learn More
+- Parent company: **JIJUM Labs**
+- Product: **JITU AI**
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+For company and product information, use the official JIJUM Labs brand materials.
