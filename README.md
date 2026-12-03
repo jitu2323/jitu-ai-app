@@ -2,7 +2,7 @@
 
 **JITU AI** is a Bangla-and-English AI assistant project for small-business productivity.
 
-**A product by JIJUM Labs** — an AI-powered technology company building software, SaaS products, intelligent automation and digital solutions.
+**A product by TaskMint Lab JB** — an AI-powered technology company building software, SaaS products, intelligent automation and digital solutions.
 
 ## Project
 
@@ -33,7 +33,8 @@ JITU AI is designed to support everyday business tasks in Bangla and English. Ex
 
 ## Brand structure
 
-- Parent company: **JIJUM Labs**
+- Parent company: **TaskMint Lab JB**
+- Tagline: **Build smarter. Work simpler.**
 - Product: **JITU AI**
 
-For company and product information, use the official JIJUM Labs brand materials.
+For company and product information, use the official TaskMint Lab JB brand materials.
