@@ -6,9 +6,18 @@
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/jitu2323/jitu-ai-app/badge)](https://scorecard.dev/viewer/?uri=github.com/jitu2323/jitu-ai-app)
 
-## Project
+## Project status
 
-This repository contains the JITU AI web application, built with Next.js App Router, TypeScript and Tailwind CSS. The existing application code is the source of truth for what currently works. Roadmap ideas and provider integrations must not be assumed to be production-ready without configuration and verification.
+This is an actively developed open-source application. The repository contains implemented application code as well as planned work. A feature or integration is only considered available when it is present in the code and has been verified with the required configuration.
+
+## Project documentation
+
+- [Architecture overview](docs/ARCHITECTURE.md)
+- [Product roadmap](docs/ROADMAP.md)
+- [Open-source maintenance](docs/OPEN_SOURCE_MAINTENANCE.md)
+- [Facebook / Meta self-service setup](docs/facebook-self-service-setup.md)
+- [Retail workspace release notes](docs/retail-workspace-release.md)
+- [Universal Business OS architecture notes](docs/universal-business-os-architecture.md)
 
 ## Requirements
 
@@ -44,17 +53,20 @@ The environment template contains blank values only. Configure the providers nee
 
 ```bash
 npm run dev
+npm test
+npm run test:business-brain
+npm run lint
 npm run build
 npm start
-npm run lint
-npm run test:business-brain
 ```
 
-GitHub Actions runs the Business Brain test, ESLint and production build on pull requests to `main` and configured pushes. CI-only placeholder values are not production credentials.
+GitHub Actions runs the complete test suite, ESLint and a production build for pull requests to `main` and pushes to `main`. CodeQL and OpenSSF Scorecard provide additional security and supply-chain analysis. CI-only placeholder values are not production credentials.
 
 ## Contributing and security
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+- Read [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community expectations.
+- Read [SUPPORT.md](SUPPORT.md) for help and bug reports.
 - Read [SECURITY.md](SECURITY.md) to report a vulnerability privately.
 - This project is licensed under the [MIT License](LICENSE).
 
