@@ -4,6 +4,8 @@
 
 **A product by TaskMint Lab JB** — an AI-powered technology company building software, SaaS products, intelligent automation and digital solutions.
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/jitu2323/jitu-ai-app/badge)](https://scorecard.dev/viewer/?uri=github.com/jitu2323/jitu-ai-app)
+
 ## Project
 
 This repository contains the JITU AI web application, built with Next.js App Router, TypeScript and Tailwind CSS. The existing application code is the source of truth for what currently works. Roadmap ideas and provider integrations must not be assumed to be production-ready without configuration and verification.
