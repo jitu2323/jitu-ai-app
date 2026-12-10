@@ -23,10 +23,10 @@ Fill only the environment variables required for the feature you are working on.
 
 ## Checks
 
-Run the same core checks used by the repository's GitHub Actions workflow:
+Run the same checks used by the repository's GitHub Actions workflow:
 
 ```bash
-npm run test:business-brain
+npm test
 npm run lint
 npm run build
 ```
