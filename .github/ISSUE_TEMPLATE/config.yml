@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a usage question
+    url: https://github.com/jitu2323/jitu-ai-app/discussions
+    about: Use GitHub Discussions for setup questions and general help.
+  - name: Report a security vulnerability
+    url: https://github.com/jitu2323/jitu-ai-app/security/advisories/new
+    about: Report vulnerabilities privately. Do not post exploit details in public issues.
