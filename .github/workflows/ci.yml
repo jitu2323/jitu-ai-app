@@ -1,7 +1,7 @@
 name: CI
 
 concurrency:
-  group: "ci-${{ github.workflow }}-${{ github.ref }}"
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 on:
@@ -11,16 +11,14 @@ on:
   push:
     branches:
       - main
-      - chore/ci-quality-gates
-      - fix/supabase-auth-publishable-key
-      - fix/facebook-account-isolation
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   quality:
-    name: Lint and production build
+    name: Tests, lint, and production build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -35,8 +33,8 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Verify Business Brain calculations
-        run: npm run test:business-brain
+      - name: Run complete test suite
+        run: npm test
 
       - name: Run ESLint
         run: npm run lint
